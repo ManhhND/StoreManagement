@@ -10,7 +10,7 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `e57fb8d` (đợt 0: test 19 pass trên SQLite và MySQL, pint/phpstan sạch, build ok, e2e smoke pass)
 - **Bước tiếp theo:** chờ báo cáo W1-A, W1-B → review từng phiếu (agent review) → ghép W1-A rồi W1-B → chạy lại lệnh kiểm tra (gồm MySQL) → nghiệm thu đợt 1. Khi một phiếu W1 xong thì giao W2.
-- **Đang dở:** W1-A (đang review), W1-B (đang review), W2 (đang làm) (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
+- **Đang dở:** W1-A (đang review), W1-B (đang sửa sau review vòng 1), W2 (đang làm) (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
 - **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow` (cần cho `.github/workflows/ci.yml`). Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
@@ -21,7 +21,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 |---|---|---|---|---|
 | 0 | Nền chung (luồng chính) | nghiệm thu xong | `refactor/laravel-12` | `e57fb8d`; CI chưa chạy (chờ push) |
 | 1 | W1-A Auth và danh mục | chờ review | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` | 160 test, SQLite pass; MySQL chưa chạy |
-| 1 | W1-B Hóa đơn và Dashboard | đang review | `worktree-agent-aba2f97669a122160` @ `250e210` | 61 test, SQLite + MySQL pass |
+| 1 | W1-B Hóa đơn và Dashboard | đang sửa sau review | `worktree-agent-aba2f97669a122160` @ `250e210` | 61 test, SQLite + MySQL pass |
 | 2 | W2 Khung frontend | đang làm | worktree agent | giao khi W1-B xong |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | chưa bắt đầu | | |
 | 3 | W3-B Màn Bán hàng | chưa bắt đầu | | |
@@ -55,6 +55,11 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 1: review W1-B vòng 1
+- Kết quả review: 1 chặn (`?search=` hóa đơn lệch hợp đồng mới ở 63591e2), 1 nên sửa (helper global trong test có thể trùng tên), 1 góp ý (so sánh `user_id ===` trong policy). Reviewer chạy 80 test pass trên SQLite và MySQL.
+- Luồng chính: thêm cast int cho khóa ngoại của Invoice, InvoiceItem, Product (`78586c8`) để xử lý góp ý. Giao lại W1-B (cùng agent) sửa lỗi chặn và lỗi nên sửa.
+- Bước tiếp theo: review lại phần sửa của W1-B (vòng 2, tối đa 2 vòng); chờ review W1-A, W2.
 
 ### 2026-12-12 — Đợt 1: nhận báo cáo W1-A, giao review W1-A
 - Đã làm: W1-A báo xong (branch `worktree-agent-a6be2ad7dc6cd8087`, `287a8af`, 160 test mới, 179 pass trên SQLite, pint/phpstan sạch; chưa chạy MySQL). Giao agent review W1-A.
