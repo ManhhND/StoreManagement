@@ -22,8 +22,9 @@ const { notifications, dismiss } = useNotifications();
 
 <style scoped>
 .app-notifications {
+    /* Bottom-right so toasts do not cover the header, Add button or row actions. */
     position: fixed;
-    top: 4rem;
+    bottom: 3rem;
     right: 1rem;
     z-index: 100;
     width: 22rem;

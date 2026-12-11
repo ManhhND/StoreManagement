@@ -75,7 +75,7 @@ async function confirmDelete() {
             <div class="level-right">
                 <div v-if="auth.isAdmin" class="level-item">
                     <button type="button" class="button is-success" @click="openCreate">
-                        <span class="icon is-small"><i class="fas fa-plus"></i></span>
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-plus"></i></span>
                         <span>Add Product Type</span>
                     </button>
                 </div>
@@ -88,7 +88,7 @@ async function confirmDelete() {
         <DataTable :columns="columns" :rows="rows" :loading="loading">
             <template #cell-description="{ value }">{{ value ?? '' }}</template>
             <template v-if="auth.isAdmin" #actions="{ row }">
-                <div class="buttons are-small">
+                <div class="buttons are-small is-flex-wrap-nowrap">
                     <button
                         type="button"
                         class="button is-info is-outlined"
@@ -96,7 +96,7 @@ async function confirmDelete() {
                         title="Edit"
                         @click="openEdit(row)"
                     >
-                        <span class="icon is-small"><i class="fas fa-edit"></i></span>
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-edit"></i></span>
                     </button>
                     <button
                         type="button"
@@ -105,7 +105,7 @@ async function confirmDelete() {
                         title="Delete"
                         @click="deleting = row"
                     >
-                        <span class="icon is-small"><i class="fas fa-times"></i></span>
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-times"></i></span>
                     </button>
                 </div>
             </template>

@@ -32,7 +32,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div class="field">
         <p class="control has-icons-left">
             <input v-model="text" class="input" type="search" :placeholder="placeholder" :aria-label="placeholder" />
-            <span class="icon is-small is-left"><i class="fas fa-search"></i></span>
+            <span class="icon is-small is-left" aria-hidden="true"><i class="fas fa-search"></i></span>
         </p>
     </div>
 </template>

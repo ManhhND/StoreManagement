@@ -24,7 +24,7 @@ const adminItems = computed(() =>
             <ul class="menu-list">
                 <li>
                     <router-link to="/" exact-active-class="is-active" active-class="">
-                        <span class="icon is-small"><i class="fas fa-chalkboard"></i></span>
+                        <span class="icon is-small" aria-hidden="true"><i class="fas fa-chalkboard"></i></span>
                         Dashboard
                     </router-link>
                 </li>
@@ -33,7 +33,7 @@ const adminItems = computed(() =>
             <ul class="menu-list">
                 <li v-for="item in adminItems" :key="item.to">
                     <router-link :to="item.to">
-                        <span class="icon is-small"><i :class="item.icon"></i></span>
+                        <span class="icon is-small" aria-hidden="true"><i :class="item.icon"></i></span>
                         {{ item.label }}
                     </router-link>
                 </li>
@@ -45,7 +45,11 @@ const adminItems = computed(() =>
 <style scoped>
 .app-navbar {
     background-color: yellow;
-    min-height: calc(100vh - 3.25rem - 36px);
+}
+@media screen and (min-width: 769px) {
+    .app-navbar {
+        min-height: calc(100vh - 3.25rem - 36px);
+    }
 }
 .menu-label {
     color: #363636;

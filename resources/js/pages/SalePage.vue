@@ -6,7 +6,7 @@
     <section class="section">
         <h1 class="title">Sale</h1>
         <router-link to="/" class="button">
-            <span class="icon is-small"><i class="fas fa-home"></i></span>
+            <span class="icon is-small" aria-hidden="true"><i class="fas fa-home"></i></span>
             <span>Home</span>
         </router-link>
     </section>

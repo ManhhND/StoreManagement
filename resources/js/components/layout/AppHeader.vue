@@ -21,10 +21,10 @@ async function logout() {
 <template>
     <header class="hero is-light">
         <div class="hero-head">
-            <nav class="navbar has-shadow app-header" role="navigation" aria-label="main navigation">
+            <nav class="navbar has-shadow is-dark app-header" role="navigation" aria-label="main navigation">
                 <div class="navbar-brand">
-                    <router-link to="/" class="navbar-item app-brand" aria-label="QLBH home">
-                        <span class="icon"><i class="fas fa-store"></i></span>
+                    <router-link to="/" class="navbar-item app-brand" active-class="" exact-active-class="" aria-label="QLBH home">
+                        <span class="icon" aria-hidden="true"><i class="fas fa-store"></i></span>
                         <strong>QLBH</strong>
                     </router-link>
                     <a
@@ -49,18 +49,18 @@ async function logout() {
                             data-testid="user-menu"
                         >
                             <a class="navbar-link" @click="dropdownOpen = !dropdownOpen">
-                                <span class="icon is-medium"><i class="fas fa-user-circle fa-lg"></i></span>
+                                <span class="icon is-medium" aria-hidden="true"><i class="fas fa-user-circle fa-lg"></i></span>
                                 <span data-testid="user-greeting">Hi, {{ auth.user?.name }}</span>
                             </a>
 
                             <div class="navbar-dropdown is-right">
                                 <router-link to="/profile" class="navbar-item" @click="dropdownOpen = false">
-                                    <span class="icon is-small"><i class="fas fa-user-circle"></i></span>
+                                    <span class="icon is-small" aria-hidden="true"><i class="fas fa-user-circle"></i></span>
                                     <span>Profile</span>
                                 </router-link>
                                 <hr class="navbar-divider" />
                                 <a class="navbar-item" role="button" :aria-disabled="loggingOut" @click="logout">
-                                    <span class="icon is-small"><i class="fas fa-sign-out-alt"></i></span>
+                                    <span class="icon is-small" aria-hidden="true"><i class="fas fa-sign-out-alt"></i></span>
                                     <span>Logout</span>
                                 </a>
                             </div>
@@ -73,35 +73,13 @@ async function logout() {
 </template>
 
 <style scoped>
+/* Old header: dark navbar, background #333 (Bulma is-dark handles text and hover colors). */
 .app-header {
     background-color: #333;
 }
-.app-brand,
-.app-header .navbar-link,
-.navbar-burger {
-    color: #fff;
-}
-.app-header .navbar-link:hover,
-.app-brand:hover {
-    background-color: #444;
-    color: #fff;
-}
-.app-header .navbar-link:not(.is-arrowless)::after {
-    border-color: #fff;
-}
-.app-brand .icon {
-    margin-right: 0.25em;
-}
-.navbar-link .icon {
-    margin-right: 0.5em;
-}
+.app-brand .icon,
+.navbar-link .icon,
 .navbar-dropdown .icon {
     margin-right: 0.5em;
-}
-@media screen and (min-width: 1024px) {
-    .navbar-item.has-dropdown:hover .navbar-link,
-    .navbar-item.has-dropdown.is-active .navbar-link {
-        background-color: #444;
-    }
 }
 </style>

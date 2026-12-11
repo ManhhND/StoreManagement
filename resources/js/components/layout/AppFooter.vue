@@ -1,6 +1,6 @@
 <template>
     <footer class="app-footer">
-        <p>Copyright <i class="fas fa-copyright"></i> by PainGain, 2018</p>
+        <p>Copyright <i class="fas fa-copyright" aria-hidden="true"></i> by PainGain, 2018</p>
     </footer>
 </template>
 
