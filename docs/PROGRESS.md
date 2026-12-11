@@ -6,12 +6,12 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 1 (đang làm — W1-A và W1-B giao song song cho 2 agent, mỗi agent một worktree)
+- **Đợt hiện tại:** 2 (W2 khung frontend đang làm trong worktree agent). Đợt 1 nghiệm thu xong trên máy.
 - **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `e57fb8d` (đợt 0: test 19 pass trên SQLite và MySQL, pint/phpstan sạch, build ok, e2e smoke pass)
-- **Bước tiếp theo:** chờ báo cáo W1-A, W1-B → review từng phiếu (agent review) → ghép W1-A rồi W1-B → chạy lại lệnh kiểm tra (gồm MySQL) → nghiệm thu đợt 1. Khi một phiếu W1 xong thì giao W2.
-- **Đang dở:** W1-A (đang review), W1-B (review xong, chờ ghép sau W1-A), W2 (đang làm) (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
-- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow` (cần cho `.github/workflows/ci.yml`). Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
+- **Commit cuối đã kiểm tra:** `3e9b799` (sau khi ghép W1-A và W1-B: 243 test pass trên SQLite và MySQL, pint/phpstan sạch, build ok)
+- **Bước tiếp theo:** chờ báo cáo W2 → review W2 → ghép → chạy toàn bộ kiểm tra (gồm e2e, lúc này `auth.spec.js` phải pass thật vì backend login đã có) → nghiệm thu đợt 2 → giao W3-A, W3-B song song.
+- **Đang dở:** W2 (worktree agent, tách từ 63591e2 hoặc mới hơn; chưa có backend W1 trên branch của nó).
+- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
 
@@ -20,8 +20,8 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | Đợt | Phiếu | Trạng thái | Branch / worktree | Ghi chú |
 |---|---|---|---|---|
 | 0 | Nền chung (luồng chính) | nghiệm thu xong | `refactor/laravel-12` | `e57fb8d`; CI chưa chạy (chờ push) |
-| 1 | W1-A Auth và danh mục | chờ review | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` | 160 test, SQLite pass; MySQL chưa chạy |
-| 1 | W1-B Hóa đơn và Dashboard | chờ ghép (review xong, không còn lỗi chặn) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
+| 1 | W1-A Auth và danh mục | đã ghép | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` → merge `731d6b7` | 160 test; review: không lỗi chặn |
+| 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
 | 2 | W2 Khung frontend | đang làm | worktree agent | giao khi W1-B xong |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | chưa bắt đầu | | |
 | 3 | W3-B Màn Bán hàng | chưa bắt đầu | | |
@@ -42,6 +42,9 @@ Ghi các quyết định đưa ra trong lúc làm mà kế hoạch chưa có (ng
 - 2026-12-12 (luồng chính): Router SPA dùng history mode; mọi GET không thuộc `api/`, `sanctum/`, `up` trả về `resources/views/app.blade.php`.
 - 2026-12-12 (luồng chính, theo báo cáo W1-B): `?search=` của hóa đơn: chuỗi toàn chữ số khớp `id` bằng đúng **hoặc** điện thoại khách chứa chuỗi đó (trước đây chỉ khớp `id`, khiến không tìm được theo số điện thoại). Đã sửa `docs/API.md`; giao W1-B sửa cùng vòng review.
 - 2026-12-12 (luồng chính): `?search=012` trên hóa đơn khớp hóa đơn #12 (chuỗi số được ép thành số nguyên). Chấp nhận, không đổi hợp đồng.
+- 2026-12-12 (luồng chính, góp ý review W1-A): admin đổi mật khẩu của **chính mình** qua `PUT /api/users/{id}` bị đăng xuất ở request sau (AuthenticateSession thấy hash đổi). Không sửa backend; màn Nhân viên (W3-A) ẩn ô mật khẩu khi sửa chính mình và hướng sang màn Hồ sơ.
+- 2026-12-12 (luồng chính, góp ý review W1-A): email không chuẩn hóa chữ thường (SQLite phân biệt hoa thường, MySQL không). Chấp nhận trong lần refactor này; production dùng MySQL.
+- 2026-12-12 (luồng chính, góp ý review W1-A): kiểm tra "còn sản phẩm" trước khi xóa ProductType/Vendor không khóa; tranh chấp hiếm, chấp nhận.
 - 2026-12-12 (luồng chính): `APP_TIMEZONE` mặc định `Asia/Ho_Chi_Minh` để "hôm nay" trên Dashboard đúng giờ Việt Nam.
 
 ## Nhật ký
@@ -56,6 +59,13 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 1: ghép W1-A, W1-B; nghiệm thu đợt 1 (trên máy)
+- Review W1-A: không lỗi chặn, 4 góp ý (ghi ở "Quyết định phát sinh"); reviewer chạy 179 pass trên SQLite và MySQL.
+- Ghép W1-A (`731d6b7`) rồi W1-B (`3e9b799`), không xung đột.
+- Lệnh kiểm tra sau ghép: test 243 pass (SQLite), 243 pass (MySQL 8), pint sạch, phpstan sạch, build ok. E2E không chạy được vì cổng 8001 đang bị W2 dùng; chạy lại khi ghép W2.
+- Nghiệm thu đợt 1: mọi endpoint trong `docs/API.md` đã có và có test; không còn lỗi chặn. Riêng "CI xanh" chờ người dùng cấp scope `workflow` để push.
+- Bước tiếp theo: như "Tiếp tục từ đâu".
 
 ### 2026-12-12 — Đợt 1: W1-B qua review vòng 2
 - W1-B sửa xong (`e00075d`, đã merge branch chính tại `269ddc8`): `?search=` đúng hợp đồng mới, test tìm kiếm cố định phone, helper đổi tên có tiền tố. Review vòng 2: không còn lỗi chặn; 83 pass trên SQLite và MySQL, pint/phpstan sạch.
