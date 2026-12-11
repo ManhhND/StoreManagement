@@ -6,12 +6,12 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 3 (W3-A và W3-B giao song song cho 2 agent, mỗi agent một worktree). Đợt 2 nghiệm thu xong.
+- **Đợt hiện tại:** 3 (W3-A đã ghép; W3-B đang sửa lỗi cuối sau review vòng 2)
 - **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `db9137d` (sau khi ghép W2: test 243 pass SQLite + MySQL, pint/phpstan sạch, build ok, Vitest 27/27, E2E 8/8)
-- **Bước tiếp theo:** chờ báo cáo W3-A, W3-B → review (W3-B tối đa 2 vòng) → ghép W3-A rồi W3-B → chạy toàn bộ kiểm tra gồm E2E → nghiệm thu đợt 3 → đợt 4.
-- **Đang dở:** W3-A (đang sửa sau review vòng 1), W3-B (đang review vòng 2) (worktree agent; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm vì worktree có thể tạo từ `master`).
-- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
+- **Commit cuối đã kiểm tra:** `0962055` (sau khi ghép W3-A: build ok, Vitest 27/27, test 243 pass, E2E 20/20 trên cổng 8011)
+- **Bước tiếp theo:** nhận bản sửa W3-B → luồng chính tự kiểm (đã hết 2 vòng review) → ghép W3-B → chạy toàn bộ kiểm tra gồm MySQL và E2E (chạy E2E vài lần để chắc không chập chờn) → nghiệm thu đợt 3 → đợt 4.
+- **Đang dở:** W3-B (branch `worktree-agent-ab82442cc79de8487`).
+- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" chờ bước này.
 
 ## Trạng thái các đợt và phiếu
 
@@ -23,8 +23,8 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 1 | W1-A Auth và danh mục | đã ghép | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` → merge `731d6b7` | 160 test; review: không lỗi chặn |
 | 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
-| 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đang sửa sau review | `worktree-agent-a5894e81d7ac923e2` @ `a91cc94` | E2E 19/19, Vitest 27/27, test 243 |
-| 3 | W3-B Màn Bán hàng | đang review vòng 2 | `worktree-agent-ab82442cc79de8487` @ `f6b7c1e` | E2E 14/14, Vitest 60, test 243 |
+| 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đã ghép (merge `9710d9d`) | `worktree-agent-a5894e81d7ac923e2` @ `4945bfd` | E2E 19/19, Vitest 27/27, test 243 |
+| 3 | W3-B Màn Bán hàng | đang sửa sau review vòng 2 | `worktree-agent-ab82442cc79de8487` @ `f6b7c1e` | E2E 14/14, Vitest 60, test 243 |
 | 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
 
 ## Quyết định phát sinh
@@ -49,6 +49,7 @@ Ghi các quyết định đưa ra trong lúc làm mà kế hoạch chưa có (ng
 - 2026-12-12 (luồng chính, góp ý review W2): chấp nhận các góp ý nhỏ của review W2 (store auth gán `user` khi body thiếu `data`, lỗi 5xx ở lần kiểm tra phiên đầu coi như chưa đăng nhập, ConfirmDelete chưa đóng bằng Esc, vài test unit còn thiếu, comment rate limit trong `auth.spec.js` lỗi thời). Xử lý gom ở đợt 4 nếu còn thời gian. Mục Invoice trên sidebar sáng ở trang chi tiết: giao W3-A (cho sửa `AppNavbar.vue`).
 - 2026-12-12 (luồng chính): Test E2E của W3-A và W3-B chạy chung một server và một CSDL seed: không sửa/xóa dữ liệu seed dùng chung, tự tạo dữ liệu riêng; không assert số tuyệt đối có thể bị test khác làm đổi (doanh thu Dashboard, tồn kho seed).
 - 2026-12-12 (luồng chính, theo báo cáo W3-B): màn Bán hàng hiện "Invoice #N saved." dạng banner trong khối Pay thay vì toast toàn cục, vì toast góc dưới phải đè lên nút Save. Vị trí toast toàn cục xem lại ở đợt 4.
+- 2026-12-12 (luồng chính): cổng E2E cấu hình được qua `E2E_PORT` (mặc định 8001) để các worktree chạy E2E song song không dùng nhầm server/CSDL của nhau (`0962055`). Lỗi chập chờn "Frozen Food" bị tạo 2 lần mà W3-A/W3-B gặp nhiều khả năng do đụng cổng; theo dõi khi chạy E2E sau ghép.
 - 2026-12-12 (luồng chính): `APP_TIMEZONE` mặc định `Asia/Ho_Chi_Minh` để "hôm nay" trên Dashboard đúng giờ Việt Nam.
 
 ## Nhật ký
@@ -63,6 +64,12 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 3: ghép W3-A; W3-B review vòng 2
+- W3-A sửa vòng 1 (`4945bfd`): E2E không phụ thuộc dữ liệu spec khác (tự tạo, tự dọn), tự hạ quyền không còn toast 403, "10+". W3-A chỉ có 1 vòng review → luồng chính tự xem phần sửa: đạt. Ghép W3-A (`9710d9d`).
+- Lệnh kiểm tra sau ghép W3-A: build ok, Vitest 27/27, test 243 pass, E2E 20/20 (cổng 8011).
+- Luồng chính: `E2E_PORT` (`0962055`).
+- Review W3-B vòng 2: lỗi chặn vòng 1 đã hết; phần sửa gây lỗi mới mức nên sửa (sau lần lưu đầu, cùng người rời /sale rồi quay lại mất giỏ vì `reset()` xóa `owner_id`) + góp ý (401 rồi đăng nhập lại đúng người cũng mất giỏ). Đã hết 2 vòng review → luồng chính quyết định giao W3-B sửa 2 điểm này và tự kiểm.
 
 ### 2026-12-12 — Đợt 3: W3-B sửa xong vòng 1, giao review vòng 2
 - W3-B sửa (`f7e0744`): `cart.owner_id` + `claim()` reset khi đổi người dùng (Vitest + E2E tái hiện), banner hiện tổng server, làm mới giá/tồn kho sau mọi 422, ô Discount hiện giá trị chuẩn hóa, Enter chọn sản phẩm còn hàng. Agent báo: Vitest 66, E2E 18/18 hai lần liên tiếp, test 243.
