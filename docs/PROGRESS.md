@@ -6,12 +6,12 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 4 (luồng chính: chạy thử trên trình duyệt, đối chiếu `docs/FEATURES.md`, README). Đợt 3 nghiệm thu xong.
+- **Đợt hiện tại:** 4 — phần việc của luồng chính đã xong (chạy thử trên trình duyệt, README). Còn chờ người dùng.
 - **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `0e94130` (sau khi ghép W3-B: test 243 pass SQLite + MySQL, pint/phpstan sạch, build ok, Vitest 68/68, E2E 31/31 ba lần liên tiếp)
-- **Bước tiếp theo:** chạy thử ứng dụng trên trình duyệt theo từng dòng `docs/FEATURES.md` và đánh dấu `[x]`; viết README; dọn worktree của agent; chờ người dùng push để CI chạy rồi gộp vào `master`.
-- **Đang dở:** không có phiếu agent nào.
-- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" và việc gộp vào `master` chờ bước này và sự đồng ý của người dùng.
+- **Commit cuối đã kiểm tra:** `0e94130` (mã); sau đó chỉ đổi tài liệu.
+- **Bước tiếp theo:** người dùng push branch → CI xanh → người dùng đồng ý → gộp `refactor/laravel-12` vào `master`. Sau đó dọn các worktree agent trong `.claude/worktrees/` (5 cái, mọi branch đã được ghép).
+- **Đang dở:** không có.
+- **Vướng mắc / chờ người dùng:** token `gh` thiếu scope `workflow`: chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`.
 
 ## Trạng thái các đợt và phiếu
 
@@ -25,7 +25,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đã ghép (merge `9710d9d`) | `worktree-agent-a5894e81d7ac923e2` @ `4945bfd` | E2E 19/19, Vitest 27/27, test 243 |
 | 3 | W3-B Màn Bán hàng | đã ghép (merge `0e94130`) | `worktree-agent-ab82442cc79de8487` @ `a99d6b7` | E2E 14/14, Vitest 60, test 243 |
-| 4 | Hoàn thiện (luồng chính) | đang làm | `refactor/laravel-12` | |
+| 4 | Hoàn thiện (luồng chính) | xong phần luồng chính; chờ CI và gộp `master` | `refactor/laravel-12` | |
 
 ## Quyết định phát sinh
 
@@ -64,6 +64,12 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 4: chạy thử trên trình duyệt, README
+- Chạy ứng dụng (`php artisan serve`, CSDL seed mới, bản build) và đối chiếu từng dòng `docs/FEATURES.md` trên trình duyệt: L1–L5, S1–S10 đều đạt, đã đánh dấu `[x]`. Đã thử: đăng nhập sai hiện lỗi dưới form; staff không thấy mục User, vào `/users` bị đưa về Dashboard; bán hàng 3 × Mineral Water → hóa đơn #1 15.000 ₫, tồn kho 120 → 117, trang chi tiết đúng; admin xóa loại "Drinks" còn sản phẩm → thông báo 409, không bị xóa; modal Sản phẩm có select loại/nhà cung cấp; Vendor, Customer, Profile (đổi mật khẩu cần mật khẩu hiện tại); Logout hủy phiên.
+- Viết README đầy đủ (cài đặt, chạy dev, tài khoản seed, cấu hình, phân quyền, kiến trúc, kiểm tra).
+- Dừng server dev và container MySQL `sm-mysql` của phiên.
+- Góp ý đã ghi từ các đợt trước (vị trí toast, độ bền store auth, Esc ở ConfirmDelete, gom helper E2E) chưa làm: không ảnh hưởng tính năng, để lại làm sau.
 
 ### 2026-12-12 — Đợt 3: ghép W3-B, nghiệm thu đợt 3
 - W3-B sửa lỗi sau review vòng 2 (`a99d6b7`): `reset()` giữ `owner_id`, `claim(null)` không reset; Vitest 41 cho cart, E2E thêm lưu → quay lại giữ giỏ và hết phiên → đăng nhập lại giữ giỏ. Luồng chính tự kiểm diff (hết 2 vòng review): đạt.
