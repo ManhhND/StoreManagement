@@ -10,7 +10,7 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `db9137d` (sau khi ghép W2: test 243 pass SQLite + MySQL, pint/phpstan sạch, build ok, Vitest 27/27, E2E 8/8)
 - **Bước tiếp theo:** chờ báo cáo W3-A, W3-B → review (W3-B tối đa 2 vòng) → ghép W3-A rồi W3-B → chạy toàn bộ kiểm tra gồm E2E → nghiệm thu đợt 3 → đợt 4.
-- **Đang dở:** W3-A (đang sửa sau review vòng 1), W3-B (đang review) (worktree agent; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm vì worktree có thể tạo từ `master`).
+- **Đang dở:** W3-A (đang sửa sau review vòng 1), W3-B (đang sửa sau review vòng 1) (worktree agent; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm vì worktree có thể tạo từ `master`).
 - **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
@@ -24,7 +24,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đang sửa sau review | `worktree-agent-a5894e81d7ac923e2` @ `a91cc94` | E2E 19/19, Vitest 27/27, test 243 |
-| 3 | W3-B Màn Bán hàng | đang review | `worktree-agent-ab82442cc79de8487` @ `f6b7c1e` | E2E 14/14, Vitest 60, test 243 |
+| 3 | W3-B Màn Bán hàng | đang sửa sau review | `worktree-agent-ab82442cc79de8487` @ `f6b7c1e` | E2E 14/14, Vitest 60, test 243 |
 | 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
 
 ## Quyết định phát sinh
@@ -63,6 +63,10 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 3: review W3-B vòng 1
+- Review W3-B: 1 chặn (giỏ của nhân viên trước còn lại khi đổi người dùng trên cùng tab → hóa đơn ghi sai người; reviewer tái hiện bằng probe), 1 nên sửa (banner thành công không hiện tổng tiền server; sau 422 không làm mới giá), 2 góp ý (ô Discount hiện "-5" khi store giữ 0; Enter chọn kết quả đầu dù hết hàng). Reviewer chạy: Vitest 60, E2E 14/14, test 243; double submit chỉ 1 POST; ánh xạ lỗi `items.N` đúng.
+- Quyết định: sửa lỗi chặn trong phạm vi W3-B (store `cart` lưu `owner_id`, SalePage reset khi user đổi) thay vì sửa `auth.js`. Giao lại W3-B (cùng agent) sửa cả 4 điểm.
 
 ### 2026-12-12 — Đợt 3: review W3-A vòng 1
 - Review W3-A (bị ngắt do giới hạn API, đã cho chạy tiếp): 1 chặn (spec `screens-*` giả định sản phẩm seed ở trang 1 → fail khi ghép với `sale.spec.js` của W3-B, reviewer chứng minh bằng probe), 1 nên sửa (admin tự hạ quyền thấy toast 403 giả), 2 góp ý (ô low stock tối đa 10 → hiện "10+"; ngưỡng 5 cố định ở Products — chấp nhận).
