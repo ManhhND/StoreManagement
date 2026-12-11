@@ -34,6 +34,8 @@ Mỗi giai đoạn là một hoặc vài commit, chạy và test được độc
   - **Xóa dữ liệu:** mọi bảng danh mục (products, product_types, vendors, customers, users) dùng soft delete, để hóa đơn cũ vẫn hiển thị đủ thông tin. Loại sản phẩm và nhà cung cấp còn sản phẩm đang hoạt động thì không xóa được (409). Admin không tự xóa mình (403) và không xóa hoặc hạ quyền admin cuối cùng (409).
   - **Bulma:** giữ dòng 0.x (hiện là 0.5.1 qua CDN), cài `bulma@0.9` qua npm và so giao diện từng màn. Không lên Bulma 1.x trong lần refactor này vì markup và biến đã thay đổi.
   - **Dashboard:** nằm trong phạm vi, endpoint khai báo từ đợt 0.
+  - **Khách hàng ở màn Bán hàng:** nhân viên được thêm và sửa khách hàng (màn Bán hàng cũ có sẵn nút thêm/sửa khách), nhưng không được xóa. Các danh mục khác nhân viên chỉ xem.
+  - **Ngôn ngữ giao diện:** tiếng Anh như ứng dụng cũ; thông báo lỗi API cũng tiếng Anh.
 
 ### Giai đoạn 1: Khung dự án
 
@@ -66,7 +68,7 @@ invoice_items  id, invoice_id→, product_id→, quantity, unit_price, line_tota
 - Phân trang đồng nhất, tìm kiếm qua `?search=` thay cho `/search` và `/searchCustomer`.
 - **Xóa:** `DELETE` là soft delete, trả 204. Các trường hợp bị chặn theo Giai đoạn 0 trả 403 hoặc 409 kèm thông báo.
 - **Policy:**
-  - Chỉ admin quản lý nhân viên và sửa/xóa danh mục; nhân viên chỉ được bán hàng và xem danh mục.
+  - Chỉ admin quản lý nhân viên và sửa/xóa danh mục; nhân viên chỉ được bán hàng và xem danh mục, riêng khách hàng thì được thêm và sửa (không xóa).
   - Hóa đơn: admin xem tất cả, nhân viên chỉ xem hóa đơn có `user_id` của mình (404 hoặc 403 với hóa đơn của người khác, ghi rõ trong `docs/API.md`).
 - **Luồng bán hàng:** gộp `addInvoice`, `addInvoiceDetail`, `updateQtyDetail` và `getCurrentInvoiceID` thành một endpoint:
 
@@ -205,7 +207,7 @@ Báo cáo:         danh sách file đã đổi, test đã thêm, điểm còn ng
 - Mỗi agent thực thi làm trên **worktree/branch riêng** tách từ `refactor/laravel-12` sau đợt trước.
 - Phạm vi file của các phiếu trong cùng một đợt không chồng lấn. File dùng chung (`routes/api.php`, `routes/web.php`, `bootstrap/app.php`, `composer.json`, `package.json`, `docs/API.md`, `docs/PROGRESS.md`, `CLAUDE.md`, `UserResource`) chỉ luồng chính sửa. Mỗi phiếu có file tiến độ riêng `docs/progress/<mã phiếu>.md` nên không chồng lấn.
 - Chỉ ghép phiếu đã qua review không còn lỗi "chặn".
-- Thứ tự ghép trong đợt 1: W1-A → W1-B. Phụ thuộc thật của cả hai chỉ là nền của đợt 0 (test dùng `Sanctum::actingAs()` và factory), nhưng ghép W1-A trước để chạy thử luồng bán hàng với đăng nhập và danh mục hoàn chỉnh. Đợt 3: W3-A → W3-B.
+- Thứ tự ghép trong đợt 1: W1-A → W1-B. Phụ thuộc thật của cả hai chỉ là nền của đợt 0 (test dùng helper `actingAsAdmin()`/`actingAsStaff()` và factory), nhưng ghép W1-A trước để chạy thử luồng bán hàng với đăng nhập và danh mục hoàn chỉnh. Đợt 3: W3-A → W3-B.
 - Sau **mỗi** lần ghép, luồng chính chạy lại toàn bộ lệnh kiểm tra trong `CLAUDE.md`. Hỏng thì gỡ phiếu vừa ghép và giao sửa.
 
 ### Ghi tiến độ và tiếp tục khi bị gián đoạn
