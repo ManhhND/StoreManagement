@@ -3,39 +3,61 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreVendorRequest;
+use App\Http\Requests\UpdateVendorRequest;
+use App\Http\Resources\VendorResource;
 use App\Models\Vendor;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
-/**
- * Stub declared in wave 0. Filled in by ticket W1-A following
- * ProductTypeController. Replace Request with the FormRequests and return
- * API Resources as described in docs/API.md.
- */
 class VendorController extends Controller
 {
-    public function index(Request $request): mixed
+    public function index(Request $request): AnonymousResourceCollection
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('viewAny', Vendor::class);
+
+        $vendors = Vendor::query()
+            ->search($request->string('search')->toString(), ['name', 'phone'])
+            ->orderByDesc('id')
+            ->paginate($this->perPage($request))
+            ->withQueryString();
+
+        return VendorResource::collection($vendors);
     }
 
-    public function store(Request $request): mixed
+    public function store(StoreVendorRequest $request): VendorResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $vendor = Vendor::query()->create($request->validated());
+
+        return new VendorResource($vendor);
     }
 
-    public function show(Vendor $vendor): mixed
+    public function show(Vendor $vendor): VendorResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('view', $vendor);
+
+        return new VendorResource($vendor);
     }
 
-    public function update(Request $request, Vendor $vendor): mixed
+    public function update(UpdateVendorRequest $request, Vendor $vendor): VendorResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $vendor->update($request->validated());
+
+        return new VendorResource($vendor);
     }
 
     public function destroy(Vendor $vendor): Response
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('delete', $vendor);
+
+        if ($vendor->products()->exists()) {
+            abort(409, 'This vendor still has products. Move or delete them first.');
+        }
+
+        $vendor->delete();
+
+        return response()->noContent();
     }
 }

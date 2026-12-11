@@ -6,15 +6,16 @@ Branch: `worktree-agent-a6be2ad7dc6cd8087` (tách từ `refactor/laravel-12` @ `
 
 - [x] Bước 1: `POST /login`, `POST /logout`, `GET /api/user`, `PUT /api/profile`, `PUT /api/profile/password`; `config/sanctum.php` luôn coi host của request hiện tại là stateful (SPA cùng origin).
 
+- [x] Bước 2: CRUD Vendor (409 khi còn sản phẩm chưa xóa), Customer (staff tạo/sửa, chỉ admin xóa, không 409).
+
 ## Đang làm / còn lại
 
-- [ ] Bước 2: Vendor, Customer
 - [ ] Bước 3: Product
 - [ ] Bước 4: User
 
 ## Test đã thêm
 
-- `tests/Feature/AuthTest.php`, `tests/Feature/ProfileTest.php`
+- `tests/Feature/AuthTest.php`, `tests/Feature/ProfileTest.php`, `tests/Feature/VendorTest.php`, `tests/Feature/CustomerTest.php`
 
 ## Lệnh kiểm tra gần nhất
 
