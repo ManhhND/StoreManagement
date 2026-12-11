@@ -1,0 +1,343 @@
+import { test as base, expect } from '@playwright/test';
+
+// Sale screen (/sale): the cart lives in the browser and is sent once to
+// POST /api/invoices. The E2E database is shared by every spec, so these tests
+// never change seeded rows: each one creates its own products (unique names)
+// through the API as admin and checks stock / invoices through the API.
+
+const ADMIN = { email: 'admin@example.com', password: 'password' };
+const STAFF = { email: 'staff@example.com', password: 'password', name: 'Staff Member' };
+
+let counter = 0;
+const unique = (prefix) => `${prefix} ${Date.now()}-${++counter}`;
+
+/**
+ * Admin JSON client with its own cookie jar (Sanctum SPA session): the
+ * XSRF-TOKEN cookie goes back as X-XSRF-TOKEN, and Referer makes the
+ * request "stateful" for Sanctum.
+ */
+async function createAdminApi(playwright, baseURL) {
+    const ctx = await playwright.request.newContext({
+        baseURL,
+        extraHTTPHeaders: { Accept: 'application/json', Referer: `${baseURL}/` },
+    });
+
+    async function xsrf() {
+        const { cookies } = await ctx.storageState();
+        const cookie = cookies.find((c) => c.name === 'XSRF-TOKEN');
+        return cookie ? decodeURIComponent(cookie.value) : '';
+    }
+
+    async function call(method, url, data) {
+        const headers = method === 'get' ? {} : { 'X-XSRF-TOKEN': await xsrf() };
+        const response = await ctx[method](url, { headers, data });
+        const body = response.status() === 204 ? null : await response.json();
+        return { status: response.status(), body };
+    }
+
+    await ctx.get('/sanctum/csrf-cookie');
+    const login = await call('post', '/login', ADMIN);
+    expect(login.status, 'admin API login').toBe(200);
+
+    const api = {
+        get: (url) => call('get', url),
+        post: (url, data) => call('post', url, data),
+        put: (url, data) => call('put', url, data),
+        dispose: () => ctx.dispose(),
+
+        async createProduct({ name = unique('Sale E2E'), price = 7000, stock = 10 } = {}) {
+            const types = await api.get('/api/product-types?per_page=100');
+            const vendors = await api.get('/api/vendors?per_page=100');
+            const created = await api.post('/api/products', {
+                name,
+                price,
+                stock,
+                product_type_id: types.body.data[0].id,
+                vendor_id: vendors.body.data[0].id,
+            });
+            expect(created.status, 'create product').toBe(201);
+            return created.body.data;
+        },
+
+        async product(id) {
+            const { status, body } = await api.get(`/api/products/${id}`);
+            expect(status).toBe(200);
+            return body.data;
+        },
+
+        async invoice(id) {
+            const { status, body } = await api.get(`/api/invoices/${id}`);
+            expect(status).toBe(200);
+            return body.data;
+        },
+
+        async invoiceCount() {
+            const { body } = await api.get('/api/invoices?per_page=1');
+            return body.meta.total;
+        },
+    };
+    return api;
+}
+
+const test = base.extend({
+    admin: async ({ playwright, baseURL }, use) => {
+        const api = await createAdminApi(playwright, baseURL);
+        await use(api);
+        await api.dispose();
+    },
+});
+
+async function openSaleAsStaff(page) {
+    await page.goto('/login');
+    await page.getByPlaceholder('Your Email').fill(STAFF.email);
+    await page.getByPlaceholder('Your Password').fill(STAFF.password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByTestId('user-greeting')).toHaveText(`Hi, ${STAFF.name}`);
+
+    await page.goto('/sale');
+    await expect(page.getByTestId('sale-user')).toHaveValue(`User: ${STAFF.name}`);
+    await expect(page.getByTestId('cart-empty')).toHaveText('Cart is empty. Search for a product to start.');
+}
+
+async function addToCart(page, product) {
+    await page.getByTestId('product-search').fill(product.name);
+    await page.getByTestId('product-result').filter({ hasText: product.name }).click();
+    await expect(page.getByTestId('product-results')).toBeHidden();
+    await expect(page.getByTestId('product-search')).toHaveValue('');
+    return cartRow(page, product);
+}
+
+const cartRow = (page, product) => page.locator(`[data-testid="cart-row"][data-product-id="${product.id}"]`);
+const rowError = (page, product) => page.locator(`[data-testid="cart-row-error"][data-product-id="${product.id}"]`);
+
+/** Clicks Save and returns the id from the "Invoice #N saved." banner. */
+async function saveInvoice(page) {
+    await page.getByTestId('sale-save').click();
+    const banner = page.getByTestId('sale-success');
+    await expect(banner).toContainText(/Invoice #\d+ saved\./);
+    const id = Number((await banner.textContent()).match(/Invoice #(\d+)/)[1]);
+    await expect(page.getByTestId('app-notification').filter({ hasText: `Invoice #${id} saved.` })).toBeVisible();
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+    return id;
+}
+
+// Intl VND format uses non-breaking spaces.
+const vnd = (text) => new RegExp(`^${text.replace('.', '\\.')}\\s₫$`);
+
+test('staff sells a product to a customer: stock and invoice are right', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 10 });
+    await openSaleAsStaff(page);
+
+    const row = await addToCart(page, product);
+    await expect(row).toContainText(product.name);
+    await row.getByTestId('cart-inc').click();
+    await row.getByTestId('cart-inc').click();
+    await expect(row.getByTestId('cart-qty')).toHaveValue('3');
+    await expect(row.getByTestId('cart-row-total')).toHaveText(vnd('21.000'));
+
+    await page.getByTestId('customer-search').fill('Nguyen Van An');
+    await page.getByTestId('customer-result').filter({ hasText: 'Nguyen Van An' }).click();
+    await expect(page.getByTestId('customer-name')).toHaveText('Nguyen Van An');
+
+    await page.getByTestId('sale-discount').fill('1000');
+    await page.getByTestId('sale-note').fill('Paid in cash');
+    await expect(page.getByTestId('sale-subtotal')).toHaveText(vnd('21.000'));
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('20.000'));
+
+    const invoiceId = await saveInvoice(page);
+
+    // Everything is back to a fresh sale.
+    await expect(page.getByTestId('customer-name')).toHaveText('Walk-in customer');
+    await expect(page.getByTestId('sale-discount')).toHaveValue('');
+    await expect(page.getByTestId('sale-note')).toHaveValue('');
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('0'));
+
+    expect((await admin.product(product.id)).stock).toBe(7);
+
+    const invoice = await admin.invoice(invoiceId);
+    expect(invoice).toMatchObject({
+        subtotal: 21000,
+        discount: 1000,
+        total: 20000,
+        note: 'Paid in cash',
+        customer: { name: 'Nguyen Van An' },
+        user: { name: STAFF.name },
+    });
+    expect(invoice.items).toHaveLength(1);
+    expect(invoice.items[0]).toMatchObject({ product_id: product.id, quantity: 3, unit_price: 7000, line_total: 21000 });
+
+    // The banner links to the invoice.
+    await page.getByTestId('sale-success-link').click();
+    await expect(page).toHaveURL(new RegExp(`/invoices/${invoiceId}$`));
+});
+
+test('stock sold out meanwhile: the server error shows on the right row and nothing is saved', async ({ page, admin }) => {
+    const other = await admin.createProduct({ price: 5000, stock: 50 });
+    const product = await admin.createProduct({ price: 9000, stock: 2 });
+    await openSaleAsStaff(page);
+
+    await addToCart(page, other);
+    const row = await addToCart(page, product);
+    await row.getByTestId('cart-inc').click();
+    await expect(row.getByTestId('cart-qty')).toHaveValue('2');
+    await expect(rowError(page, product)).toHaveCount(0);
+
+    // Someone else sells one before we press Save.
+    const update = await admin.put(`/api/products/${product.id}`, {
+        name: product.name,
+        price: product.price,
+        stock: 1,
+        product_type_id: product.product_type_id,
+        vendor_id: product.vendor_id,
+    });
+    expect(update.status).toBe(200);
+    const invoicesBefore = await admin.invoiceCount();
+
+    await page.getByTestId('sale-save').click();
+
+    await expect(rowError(page, product)).toContainText(`Only 1 left in stock for "${product.name}".`);
+    await expect(row).toHaveClass(/is-invalid/);
+    await expect(rowError(page, other)).toHaveCount(0);
+    await expect(page.getByTestId('sale-errors')).toBeVisible();
+    await expect(page.getByTestId('sale-success')).toHaveCount(0);
+
+    // The cart is kept for the seller to fix.
+    await expect(page.getByTestId('cart-row')).toHaveCount(2);
+    await expect(row.getByTestId('cart-qty')).toHaveValue('2');
+
+    expect((await admin.product(product.id)).stock).toBe(1);
+    expect((await admin.product(other.id)).stock).toBe(50);
+    expect(await admin.invoiceCount()).toBe(invoicesBefore);
+
+    // Back to what is in stock: the row is fine again and the sale goes through.
+    await row.getByTestId('cart-dec').click();
+    await expect(rowError(page, product)).toHaveCount(0);
+    await expect(page.getByTestId('sale-errors')).toHaveCount(0);
+
+    const invoiceId = await saveInvoice(page);
+    expect((await admin.product(product.id)).stock).toBe(0);
+    expect((await admin.invoice(invoiceId)).items.map((i) => [i.product_id, i.quantity])).toEqual([
+        [other.id, 1],
+        [product.id, 1],
+    ]);
+});
+
+test('walk-in customer: invoice without a customer, quantity typed in', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 12000, stock: 20 });
+    await openSaleAsStaff(page);
+
+    await expect(page.getByTestId('customer-name')).toHaveText('Walk-in customer');
+
+    // Enter picks the first result.
+    await page.getByTestId('product-search').fill(product.name);
+    await expect(page.getByTestId('product-result').first()).toContainText(product.name);
+    await page.getByTestId('product-search').press('Enter');
+    const row = cartRow(page, product);
+
+    await row.getByTestId('cart-qty').fill('4');
+    await row.getByTestId('cart-qty').press('Tab');
+    await expect(row.getByTestId('cart-row-total')).toHaveText(vnd('48.000'));
+
+    // Not a whole number ≥ 1: the cart keeps 1.
+    await row.getByTestId('cart-qty').fill('0');
+    await row.getByTestId('cart-qty').press('Tab');
+    await expect(row.getByTestId('cart-qty')).toHaveValue('1');
+    await row.getByTestId('cart-qty').fill('4');
+    await row.getByTestId('cart-qty').press('Tab');
+
+    const invoiceId = await saveInvoice(page);
+
+    const invoice = await admin.invoice(invoiceId);
+    expect(invoice.customer).toBeNull();
+    expect(invoice).toMatchObject({ subtotal: 48000, discount: 0, total: 48000 });
+    expect(invoice.items[0]).toMatchObject({ product_id: product.id, quantity: 4, unit_price: 12000 });
+    expect((await admin.product(product.id)).stock).toBe(16);
+});
+
+test('discount above the total disables Save', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 5 });
+    await openSaleAsStaff(page);
+
+    const save = page.getByTestId('sale-save');
+    await expect(save).toBeDisabled(); // empty cart
+
+    await addToCart(page, product);
+    await expect(save).toBeEnabled();
+
+    await page.getByTestId('sale-discount').fill('8000');
+    await expect(page.getByTestId('discount-error')).toHaveText('Discount cannot exceed the total.');
+    await expect(save).toBeDisabled();
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('0'));
+
+    // Adding one more makes the discount fit.
+    await cartRow(page, product).getByTestId('cart-inc').click();
+    await expect(page.getByTestId('discount-error')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('6.000'));
+
+    // Removing the line: empty cart, Save disabled again.
+    await cartRow(page, product).getByTestId('cart-remove').click();
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+    await expect(save).toBeDisabled();
+    expect((await admin.product(product.id)).stock).toBe(5);
+});
+
+test('a product with no stock shows "Out of stock" and cannot be added', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 3000, stock: 0 });
+    await openSaleAsStaff(page);
+
+    await page.getByTestId('product-search').fill(product.name);
+    const result = page.getByTestId('product-result').filter({ hasText: product.name });
+    await expect(result).toContainText('Out of stock');
+    await expect(result).toContainText('Stock: 0');
+
+    await result.click();
+    await page.getByTestId('product-search').press('Enter');
+
+    await expect(page.getByTestId('cart-row')).toHaveCount(0);
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+
+    // Esc closes the list.
+    await page.getByTestId('product-search').press('Escape');
+    await expect(page.getByTestId('product-results')).toBeHidden();
+});
+
+test('staff adds a new customer from the sale screen and sells to them', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 4000, stock: 10 });
+    const name = unique('Sale E2E Customer');
+    await openSaleAsStaff(page);
+
+    await page.getByTestId('customer-add').click();
+    const dialog = page.getByRole('dialog', { name: 'Add New Customer' });
+
+    // 422 under the fields.
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.locator('[data-error-for="name"]')).toContainText('The name field is required.');
+    await expect(dialog.locator('[data-error-for="phone"]')).toContainText('The phone field is required.');
+
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByLabel('Address').fill('9 Le Duan, HCMC');
+    await dialog.getByLabel('Phone number').fill('0909000111');
+    await dialog.getByLabel('Email').fill('sale-e2e@example.com');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('customer-name')).toHaveText(name);
+    await expect(page.getByTestId('customer-selected')).toContainText('0909000111');
+
+    // Edit the chosen customer.
+    await page.getByTestId('customer-edit').click();
+    const edit = page.getByRole('dialog', { name: 'Edit Customer' });
+    await expect(edit.getByLabel('Name')).toHaveValue(name);
+    await expect(edit.getByLabel('Email')).toHaveValue('sale-e2e@example.com');
+    await edit.getByLabel('Phone number').fill('0909000222');
+    await edit.getByRole('button', { name: 'Update' }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(page.getByTestId('customer-selected')).toContainText('0909000222');
+
+    await addToCart(page, product);
+    const invoiceId = await saveInvoice(page);
+
+    const invoice = await admin.invoice(invoiceId);
+    expect(invoice.customer).toMatchObject({ name, phone: '0909000222' });
+    expect(invoice.total).toBe(4000);
+});
