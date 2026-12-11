@@ -20,9 +20,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::shouldBeStrict(! $this->app->isProduction());
 
-        // POST /login: 5 attempts per minute per email + IP, then 429.
+        // POST /login: 5 attempts per minute per email + IP (configurable), then 429.
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip());
+            return Limit::perMinute((int) config('store.login_attempts_per_minute'))->by(Str::lower((string) $request->input('email')).'|'.$request->ip());
         });
     }
 }

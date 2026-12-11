@@ -29,6 +29,7 @@ SEED_STAFF_NAME="Staff Member"
 SEED_STAFF_EMAIL=staff@example.com
 SEED_STAFF_PASSWORD=password
 STORE_LOW_STOCK_THRESHOLD=5
+STORE_LOGIN_ATTEMPTS_PER_MINUTE=1000
 ENV
 
 php artisan key:generate --env=e2e --force --no-interaction

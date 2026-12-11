@@ -9,6 +9,12 @@ return [
     'low_stock_threshold' => (int) env('STORE_LOW_STOCK_THRESHOLD', 5),
 
     /*
+    | POST /login requests allowed per minute for one email + IP pair.
+    | The E2E server raises it so repeated logins in tests never hit 429.
+    */
+    'login_attempts_per_minute' => (int) env('STORE_LOGIN_ATTEMPTS_PER_MINUTE', 5),
+
+    /*
     | Accounts created by the database seeder. Passwords must come from the
     | environment; the seeder refuses to run without them.
     */
