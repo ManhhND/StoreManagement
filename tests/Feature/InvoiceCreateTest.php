@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  *
  * @param  array<int, int>  $stockById
  */
-function assertNothingWritten(array $stockById): void
+function invoiceAssertNothingWritten(array $stockById): void
 {
     expect(Invoice::query()->count())->toBe(0)
         ->and(InvoiceItem::query()->count())->toBe(0);
@@ -37,7 +37,7 @@ describe('access', function () {
         $this->postJson('/api/invoices', ['items' => [['product_id' => $product->id, 'quantity' => 1]]])
             ->assertUnauthorized();
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     });
 
     it('lets staff create invoices', function () {
@@ -205,7 +205,7 @@ describe('stock and discount rules', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.quantity' => 'Only 3 left in stock for "Green Tea 350ml".']);
 
-        assertNothingWritten([$tea->id => 3]);
+        invoiceAssertNothingWritten([$tea->id => 3]);
     });
 
     it('writes nothing when an earlier item is valid and a later one is short', function () {
@@ -223,7 +223,7 @@ describe('stock and discount rules', function () {
             ->assertJsonValidationErrors(['items.1.quantity' => 'Only 3 left in stock for "Green Tea 350ml".'])
             ->assertJsonMissingValidationErrors(['items.0.quantity', 'items.0.product_id']);
 
-        assertNothingWritten([$tea->id => 3, $water->id => 50]);
+        invoiceAssertNothingWritten([$tea->id => 3, $water->id => 50]);
     });
 
     it('reports every short item at once', function () {
@@ -241,7 +241,7 @@ describe('stock and discount rules', function () {
                 'items.1.quantity' => 'Only 0 left in stock for "B".',
             ]);
 
-        assertNothingWritten([$a->id => 1, $b->id => 0]);
+        invoiceAssertNothingWritten([$a->id => 1, $b->id => 0]);
     });
 
     it('answers 422 at discount when the discount exceeds the subtotal', function () {
@@ -255,7 +255,7 @@ describe('stock and discount rules', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['discount']);
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     });
 });
 
@@ -271,7 +271,7 @@ describe('validation', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.1.product_id']);
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     });
 
     it('rejects a soft-deleted product', function () {
@@ -283,7 +283,7 @@ describe('validation', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.product_id']);
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     });
 
     it('rejects a soft-deleted customer', function () {
@@ -299,7 +299,7 @@ describe('validation', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['customer_id']);
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     });
 
     it('validates the payload', function (Closure $payload, array $errors) {
@@ -310,7 +310,7 @@ describe('validation', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors($errors);
 
-        assertNothingWritten([$product->id => 10]);
+        invoiceAssertNothingWritten([$product->id => 10]);
     })->with([
         'items missing' => [fn (Product $p) => [], ['items']],
         'items empty' => [fn (Product $p) => ['items' => []], ['items']],
@@ -352,7 +352,7 @@ describe('CreateInvoice action', function () {
                 ->and($e->status)->toBe(422);
         }
 
-        assertNothingWritten([$kept->id => 10, $gone->id => 10]);
+        invoiceAssertNothingWritten([$kept->id => 10, $gone->id => 10]);
     });
 
     it('rolls everything back when a later write fails', function () {
@@ -374,7 +374,7 @@ describe('CreateInvoice action', function () {
             ['product_id' => $b->id, 'quantity' => 1],
         ]]))->toThrow(RuntimeException::class, 'Simulated failure');
 
-        assertNothingWritten([$a->id => 10, $b->id => 10]);
+        invoiceAssertNothingWritten([$a->id => 10, $b->id => 10]);
     });
 
     it('locks the product rows in ascending id order', function () {

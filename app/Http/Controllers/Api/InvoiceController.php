@@ -34,18 +34,19 @@ class InvoiceController extends Controller
             ->with(['customer', 'user'])
             ->withCount('items')
             ->when($search !== '', function (Builder $query) use ($search) {
-                // A number is an invoice id; anything else searches the
-                // customer's name and phone, soft-deleted customers included
-                // (the relation is defined withTrashed()).
-                if (ctype_digit($search) && strlen($search) <= 18) {
-                    $query->where('id', (int) $search);
+                // Grouped so the OR never escapes the visibleTo() condition.
+                $query->where(function (Builder $query) use ($search) {
+                    // Customer name or phone contains the term, soft-deleted
+                    // customers included (the relation is withTrashed()).
+                    $query->whereHas('customer', function (Builder $customer) use ($search) {
+                        /** @var Builder<Customer> $customer */
+                        $customer->search($search, ['name', 'phone']);
+                    });
 
-                    return;
-                }
-
-                $query->whereHas('customer', function (Builder $customer) use ($search) {
-                    /** @var Builder<Customer> $customer */
-                    $customer->search($search, ['name', 'phone']);
+                    // An all-digit term also matches that exact invoice id.
+                    if (ctype_digit($search) && strlen($search) <= 18) {
+                        $query->orWhere('id', (int) $search);
+                    }
                 });
             })
             ->orderByDesc('id')

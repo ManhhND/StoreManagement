@@ -11,10 +11,13 @@ use App\Models\User;
 | search, and invoices that point at soft-deleted records.
 */
 
+/** A customer phone that never contains an invoice id (ids have a non-zero digit). */
+const INVOICE_NO_ID_PHONE = '0000000000';
+
 /**
  * Creates a consistent invoice (totals and stock) through the real action.
  */
-function sellInvoice(User $seller, ?Customer $customer = null, ?Product $product = null, int $quantity = 1): Invoice
+function invoiceSell(User $seller, ?Customer $customer = null, ?Product $product = null, int $quantity = 1): Invoice
 {
     $product ??= Product::factory()->create(['stock' => 100]);
 
@@ -55,7 +58,7 @@ describe('access', function () {
 
     it('answers 404 when staff open an invoice of someone else, like a missing invoice', function () {
         actingAsStaff();
-        $others = sellInvoice(User::factory()->staff()->create());
+        $others = invoiceSell(User::factory()->staff()->create());
 
         $this->getJson("/api/invoices/{$others->id}")
             ->assertNotFound()
@@ -65,7 +68,7 @@ describe('access', function () {
 
     it('lets staff open their own invoice', function () {
         $staff = actingAsStaff();
-        $invoice = sellInvoice($staff);
+        $invoice = invoiceSell($staff);
 
         $this->getJson("/api/invoices/{$invoice->id}")
             ->assertOk()
@@ -75,7 +78,7 @@ describe('access', function () {
 
     it('lets admins open any invoice', function () {
         actingAsAdmin();
-        $invoice = sellInvoice(User::factory()->staff()->create());
+        $invoice = invoiceSell(User::factory()->staff()->create());
 
         $this->getJson("/api/invoices/{$invoice->id}")->assertOk()->assertJsonPath('data.id', $invoice->id);
     });
@@ -95,7 +98,7 @@ describe('index', function () {
     it('lists newest first in the list shape, without items', function () {
         $admin = actingAsAdmin();
         $customer = Customer::factory()->create(['name' => 'Nguyen Van An', 'phone' => '0901111111']);
-        $old = sellInvoice($admin);
+        $old = invoiceSell($admin);
         $new = app(CreateInvoice::class)->handle($admin, [
             'customer_id' => $customer->id,
             'discount' => 1000,
@@ -144,7 +147,7 @@ describe('index', function () {
         actingAsAdmin();
         $seller = User::factory()->staff()->create(['name' => 'Former Staff']);
         $customer = Customer::factory()->create(['name' => 'Gone Customer']);
-        $invoice = sellInvoice($seller, $customer);
+        $invoice = invoiceSell($seller, $customer);
         $seller->delete();
         $customer->delete();
 
@@ -159,13 +162,41 @@ describe('index', function () {
 describe('search', function () {
     it('matches the exact invoice id when the term is a number', function () {
         actingAsAdmin();
-        $invoices = Invoice::factory()->count(3)->create();
+        // Fixed phones: all zeros never contains an id (ids have a non-zero digit).
+        $invoices = Invoice::factory()->count(3)
+            ->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))
+            ->create();
         $target = $invoices[1];
 
         $this->getJson("/api/invoices?search={$target->id}")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $target->id);
+    });
+
+    it('returns both the id match and invoices whose customer phone contains an all-digit term', function () {
+        actingAsAdmin();
+        $target = Invoice::factory()->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))->create();
+        $phoneMatch = Invoice::factory()
+            ->for(Customer::factory()->state(['phone' => "09{$target->id}77"]))
+            ->create();
+        Invoice::factory()->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))->create();
+
+        $this->getJson("/api/invoices?search={$target->id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $phoneMatch->id)
+            ->assertJsonPath('data.1.id', $target->id);
+    });
+
+    it('matches walk-in invoices only by id', function () {
+        actingAsAdmin();
+        $walkIn = Invoice::factory()->walkIn()->create(['note' => 'walk']);
+        Invoice::factory()->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))->create();
+
+        $this->getJson("/api/invoices?search={$walkIn->id}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $walkIn->id);
+        $this->getJson('/api/invoices?search=walk')->assertOk()->assertJsonCount(0, 'data');
     });
 
     it('matches customer name case-insensitively and phone as "contains"', function () {
@@ -180,6 +211,16 @@ describe('search', function () {
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $an->id);
     });
 
+    it('matches an all-digit phone fragment', function () {
+        actingAsAdmin();
+        $an = Invoice::factory()->for(Customer::factory()->state(['phone' => '0901111111']))->create();
+        Invoice::factory()->for(Customer::factory()->state(['phone' => '0902222222']))->create();
+
+        // 9011111 is far beyond any invoice id created here.
+        $this->getJson('/api/invoices?search=9011111')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $an->id);
+    });
+
     it('finds invoices of soft-deleted customers', function () {
         actingAsAdmin();
         $customer = Customer::factory()->create(['name' => 'Deleted Person']);
@@ -188,13 +229,6 @@ describe('search', function () {
 
         $this->getJson('/api/invoices?search=deleted')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $invoice->id);
-    });
-
-    it('does not match walk-in invoices by name', function () {
-        actingAsAdmin();
-        Invoice::factory()->walkIn()->create(['note' => 'walk']);
-
-        $this->getJson('/api/invoices?search=walk')->assertOk()->assertJsonCount(0, 'data');
     });
 
     it('treats % and _ in the term literally', function () {
@@ -211,14 +245,27 @@ describe('search', function () {
 
     it('keeps staff restricted to their own invoices while searching', function () {
         $staff = actingAsStaff();
-        $customer = Customer::factory()->create(['name' => 'Shared Customer']);
+        $other = User::factory()->staff()->create();
+        $customer = Customer::factory()->create(['name' => 'Shared Customer', 'phone' => INVOICE_NO_ID_PHONE]);
         $mine = Invoice::factory()->for($staff)->for($customer)->create();
-        $others = Invoice::factory()->for(User::factory()->staff())->for($customer)->create();
+        Invoice::factory()->for($other)->for($customer)->create();
 
         $this->getJson('/api/invoices?search=shared')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mine->id);
+    });
+
+    it('keeps staff restricted to their own invoices when the term is a number', function () {
+        $staff = actingAsStaff();
+        $other = User::factory()->staff()->create();
+        $others = Invoice::factory()->for($other)->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))->create();
+        // Both match the term through the customer phone; only one is mine.
+        $phone = "09{$others->id}77";
+        Invoice::factory()->for($other)->for(Customer::factory()->state(['phone' => $phone]))->create();
+        $mine = Invoice::factory()->for($staff)->for(Customer::factory()->state(['phone' => $phone]))->create();
+        Invoice::factory()->for($staff)->for(Customer::factory()->state(['phone' => INVOICE_NO_ID_PHONE]))->create();
+
         $this->getJson("/api/invoices?search={$others->id}")
-            ->assertOk()->assertJsonCount(0, 'data');
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mine->id);
     });
 
     it('ignores a blank term', function () {
@@ -260,7 +307,7 @@ describe('show', function () {
         $seller = User::factory()->staff()->create(['name' => 'Former Staff']);
         $customer = Customer::factory()->create(['name' => 'Gone Customer', 'phone' => '0900000000']);
         $product = Product::factory()->create(['name' => 'Discontinued Snack', 'stock' => 10]);
-        $invoice = sellInvoice($seller, $customer, $product, 2);
+        $invoice = invoiceSell($seller, $customer, $product, 2);
         $product->delete();
         $customer->delete();
         $seller->delete();
