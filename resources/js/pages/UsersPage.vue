@@ -67,6 +67,11 @@ async function submit() {
         payload.password = form.password || null; // blank keeps the current password
     }
 
+    if (self && form.role !== 'admin') {
+        await demoteSelf(payload);
+        return;
+    }
+
     const ok = await save(payload, editingId.value);
     if (!ok) {
         return;
@@ -76,12 +81,33 @@ async function submit() {
     notifySuccess(creating ? 'User created.' : 'User updated.');
 
     if (self) {
-        // Refresh the header name; leave this admin-only screen after demoting yourself.
-        await auth.fetchUser();
-        if (!auth.isAdmin) {
-            router.push({ name: 'dashboard' });
-        }
+        await auth.fetchUser(); // the header shows the new name
     }
+}
+
+/**
+ * Demoting yourself: after the update this account may no longer list users
+ * (GET /api/users → 403), so skip useResource's reload and leave the screen.
+ */
+async function demoteSelf(payload) {
+    saving.value = true;
+    resetErrors();
+    try {
+        await usersApi.update(editingId.value, payload);
+    } catch (e) {
+        // 409 "last admin" is notified by the api client; 422 goes under the fields.
+        if (e?.response?.status === 422) {
+            errors.value = e.response.data?.errors ?? {};
+        }
+        return;
+    } finally {
+        saving.value = false;
+    }
+
+    modalOpen.value = false;
+    await auth.fetchUser();
+    notifySuccess('User updated.');
+    await router.push('/');
 }
 
 // Delete confirmation (never offered on your own row: the API answers 403)

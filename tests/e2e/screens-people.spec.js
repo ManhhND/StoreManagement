@@ -34,13 +34,23 @@ async function api(page, method, url, data) {
 
 const sidebar = (page) => page.getByRole('navigation', { name: 'Main menu' });
 const stamp = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+/** A phone number no other spec uses. */
+const uniquePhone = () => `09${stamp().slice(-9)}`;
 
 test('admin: customers add, edit and delete', async ({ page }) => {
     const name = `E2E Customer ${stamp()}`;
+    const phone = uniquePhone();
+    const newPhone = uniquePhone();
     await login(page, ADMIN);
+    // Newest first: a customer created now is on page 1 whatever other specs left behind.
+    const { data: other } = await api(page, 'POST', '/api/customers', {
+        name: `E2E Other Customer ${stamp()}`,
+        phone: uniquePhone(),
+    });
     await sidebar(page).getByRole('link', { name: 'Customer', exact: true }).click();
     await expect(page).toHaveURL(/\/customers$/);
     await expect(page.getByRole('columnheader', { name: 'Customer Email' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: other.name, exact: true })).toBeVisible();
 
     // 422: name and phone are required.
     await page.getByRole('button', { name: 'Add Customer' }).click();
@@ -51,49 +61,60 @@ test('admin: customers add, edit and delete', async ({ page }) => {
 
     await dialog.getByLabel('Name').fill(name);
     await dialog.getByLabel('Address').fill('9 Test Road');
-    await dialog.getByLabel('Phone').fill('0909000001');
+    await dialog.getByLabel('Phone').fill(phone);
     await dialog.getByLabel('Email').fill('e2e-customer@example.com');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
 
     const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
     await expect(row).toContainText('9 Test Road');
-    await expect(row).toContainText('0909000001');
+    await expect(row).toContainText(phone);
     await expect(row).toContainText('e2e-customer@example.com');
 
     await page.getByRole('button', { name: `Edit ${name}` }).click();
     const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
-    await editDialog.getByLabel('Phone').fill('0909000002');
+    await editDialog.getByLabel('Phone').fill(newPhone);
     await editDialog.getByRole('button', { name: 'Update' }).click();
     await expect(editDialog).toHaveCount(0);
-    await expect(row).toContainText('0909000002');
+    await expect(row).toContainText(newPhone);
 
-    await page.getByPlaceholder('Search Customer..').fill('0909000002');
-    await expect(page.getByRole('cell', { name: 'Nguyen Van An', exact: true })).toHaveCount(0);
+    await page.getByPlaceholder('Search Customer..').fill(newPhone);
+    await expect(page.getByRole('cell', { name: other.name, exact: true })).toHaveCount(0);
     await expect(row).toHaveCount(1);
 
     await page.getByRole('button', { name: `Delete ${name}` }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('cell', { name, exact: true })).toHaveCount(0);
+
+    await api(page, 'DELETE', `/api/customers/${other.id}`);
 });
 
-test('staff: customers can be added and edited but not deleted', async ({ page }) => {
+test('staff: customers can be added and edited but not deleted', async ({ page, browser }) => {
     await login(page, STAFF);
     await sidebar(page).getByRole('link', { name: 'Customer', exact: true }).click();
+    await expect(page).toHaveURL(/\/customers$/);
 
-    await expect(page.getByRole('cell', { name: 'Nguyen Van An', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Customer' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit Nguyen Van An' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0);
-
-    // Staff creates a customer (seed rows stay untouched).
+    // Staff creates a customer (newest first, so it is on page 1).
     const name = `E2E Staff Customer ${stamp()}`;
     await page.getByRole('button', { name: 'Add Customer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add New Customer' });
     await dialog.getByLabel('Name').fill(name);
-    await dialog.getByLabel('Phone').fill('0909000003');
+    await dialog.getByLabel('Phone').fill(uniquePhone());
     await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
+
+    await expect(page.getByRole('button', { name: 'Add Customer' })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Edit ${name}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0);
+
+    // Clean up as admin (staff cannot delete).
+    const context = await browser.newContext();
+    const admin = await context.newPage();
+    await login(admin, ADMIN);
+    const found = await api(admin, 'GET', `/api/customers?search=${encodeURIComponent(name)}`);
+    await api(admin, 'DELETE', `/api/customers/${found.data[0].id}`);
+    await context.close();
 });
 
 test('admin: users add a staff member who can sign in, then delete', async ({ page, browser }) => {
@@ -169,7 +190,7 @@ test('profile: rename updates the header; wrong current password shows the error
 
     // An own account for this test (the seed accounts keep their names).
     await login(page, ADMIN);
-    await api(page, 'POST', '/api/users', { ...user, role: 'staff' });
+    const { data: created } = await api(page, 'POST', '/api/users', { ...user, role: 'staff' });
 
     const context = await browser.newContext();
     const me = await context.newPage();
@@ -214,4 +235,35 @@ test('profile: rename updates the header; wrong current password shows the error
     await me.reload();
     await expect(me.getByTestId('user-greeting')).toHaveText(`Hi, ${newName}`);
     await context.close();
+
+    await api(page, 'DELETE', `/api/users/${created.id}`);
+});
+
+test('admin: demoting yourself goes to the dashboard without an error', async ({ page, browser }) => {
+    const id = stamp();
+    const second = { name: `E2E Admin ${id}`, email: `e2e-admin-${id}@example.com`, password: 'secret-pass-1' };
+
+    // A second admin (the seed admin keeps its role).
+    await login(page, ADMIN);
+    const { data: created } = await api(page, 'POST', '/api/users', { ...second, role: 'admin' });
+
+    const context = await browser.newContext();
+    const me = await context.newPage();
+    await login(me, second);
+    await sidebar(me).getByRole('link', { name: 'User', exact: true }).click();
+    await me.getByPlaceholder('Search User..').fill(second.email);
+    const row = me.getByRole('row').filter({ has: me.getByRole('cell', { name: second.email, exact: true }) });
+    await row.getByRole('button', { name: `Edit ${second.name}` }).click();
+
+    const dialog = me.getByRole('dialog', { name: 'Edit User' });
+    await dialog.getByLabel('Role').selectOption('staff');
+    await dialog.getByRole('button', { name: 'Update' }).click();
+
+    await expect(me).toHaveURL(/\/$/);
+    await expect(me.getByTestId('app-notification').filter({ hasText: 'User updated.' })).toBeVisible();
+    await expect(sidebar(me).getByRole('link', { name: 'User', exact: true })).toHaveCount(0);
+    await expect(me.locator('[data-testid="app-notification"].is-danger')).toHaveCount(0);
+    await context.close();
+
+    await api(page, 'DELETE', `/api/users/${created.id}`);
 });

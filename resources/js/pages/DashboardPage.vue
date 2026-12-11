@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import dashboardApi from '@/api/dashboard';
 import { formatVnd } from '@/utils/format';
 
@@ -22,6 +22,13 @@ async function load() {
 }
 
 onMounted(load);
+
+/** The API lists at most this many low stock products. */
+const LOW_STOCK_LIMIT = 10;
+const lowStockCount = computed(() => {
+    const count = stats.value?.low_stock_products?.length ?? 0;
+    return count >= LOW_STOCK_LIMIT ? `${LOW_STOCK_LIMIT}+` : String(count);
+});
 
 /** Placeholder while loading / after an error. */
 const show = (value) => (stats.value ? value : '–');
@@ -46,7 +53,7 @@ const show = (value) => (stats.value ? value : '–');
                 <div class="tile is-parent">
                     <article class="tile is-child box" data-testid="tile-low-stock">
                         <p class="title" :class="{ 'has-text-danger': stats?.low_stock_products?.length > 0 }">
-                            {{ show(stats?.low_stock_products?.length) }}
+                            {{ show(lowStockCount) }}
                         </p>
                         <p class="subtitle">Low stock products</p>
                     </article>

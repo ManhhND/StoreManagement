@@ -37,8 +37,18 @@ const stamp = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 /** "1.234.000 ₫" (the space may be a no-break space). */
 const money = (digits) => new RegExp(`^\\s*${digits.replaceAll('.', '\\.')}\\s*₫\\s*$`);
 
+/** Waits for the next successful GET whose path is `path` and that matches `filter(url)`; returns its JSON. */
+function responseOf(page, path, filter = () => true) {
+    return page
+        .waitForResponse((r) => {
+            const url = new URL(r.url());
+            return r.request().method() === 'GET' && url.pathname === path && filter(url) && r.ok();
+        })
+        .then((r) => r.json());
+}
+
 /** Creates a product (admin session) and returns it. */
-async function createProduct(page, name, { price, stock }) {
+async function createProduct(page, name, { price = 1000, stock = 10 } = {}) {
     const [types, vendors] = await Promise.all([
         api(page, 'GET', '/api/product-types?per_page=100'),
         api(page, 'GET', '/api/vendors?per_page=100'),
@@ -59,8 +69,10 @@ test('admin: invoice list and detail; staff cannot see it', async ({ page, brows
 
     const tea = await createProduct(page, `E2E Tea ${id}`, { price: 12500, stock: 50 });
     const cake = await createProduct(page, `E2E Cake ${id}`, { price: 30000, stock: 50 });
-    const customers = await api(page, 'GET', `/api/customers?search=${encodeURIComponent('Nguyen Van An')}`);
-    const customer = customers.data[0];
+    const { data: customer } = await api(page, 'POST', '/api/customers', {
+        name: `E2E Invoice Customer ${id}`,
+        phone: `09${id.slice(-9)}`,
+    });
 
     const { data: invoice } = await api(page, 'POST', '/api/invoices', {
         customer_id: customer.id,
@@ -131,13 +143,23 @@ test('admin: invoice list and detail; staff cannot see it', async ({ page, brows
     await expect(ownRow.getByRole('cell').nth(2)).toHaveText('Walk-in customer');
     await expect(ownRow.getByRole('cell').nth(3)).toHaveText(STAFF.name);
 
+    // Searching the admin's invoice id never shows it (other matches by customer phone may appear).
+    const searched = responseOf(staff, '/api/invoices', (url) => url.searchParams.get('search') === String(invoice.id));
     await staff.getByPlaceholder('Search Invoice..').fill(String(invoice.id));
-    await expect(staff.getByText('No invoices.')).toBeVisible();
+    const { data: found } = await searched;
+    expect(found.map((i) => i.id)).not.toContain(invoice.id);
+    await expect(staff.locator('tbody tr')).toHaveCount(Math.max(found.length, 1));
+    await expect(staff.getByRole('row').filter({ has: staff.getByRole('cell', { name: String(invoice.id), exact: true }) })).toHaveCount(0);
 
     await staff.goto(`/invoices/${invoice.id}`);
     await expect(staff.getByTestId('invoice-not-found')).toHaveText('Invoice not found.');
     await expect(staff).toHaveURL(new RegExp(`/invoices/${invoice.id}$`));
     await context.close();
+
+    // Invoices keep soft-deleted products; the catalogue does not need them any more.
+    await api(page, 'DELETE', `/api/products/${tea.id}`);
+    await api(page, 'DELETE', `/api/products/${cake.id}`);
+    await api(page, 'DELETE', `/api/customers/${customer.id}`);
 });
 
 test('invoice detail of a missing invoice says not found', async ({ page }) => {
@@ -148,37 +170,60 @@ test('invoice detail of a missing invoice says not found', async ({ page }) => {
 });
 
 test('dashboard: tiles, low stock list and its link to products', async ({ page }) => {
-    const name = `E2E Low Stock ${stamp()}`;
     await login(page, ADMIN);
-    await createProduct(page, name, { price: 1000, stock: 0 });
+    const low = await createProduct(page, `E2E Low Stock ${stamp()}`, { price: 1000, stock: 0 });
 
+    const dashboard = responseOf(page, '/api/dashboard');
     await page.goto('/');
+    const { data: stats } = await dashboard;
+
     await expect(page.getByTestId('tile-revenue')).toContainText("Today's revenue");
     await expect(page.getByTestId('tile-revenue').locator('.title')).toHaveText(/₫/);
     await expect(page.getByTestId('tile-invoices')).toContainText("Today's invoices");
-    await expect(page.getByTestId('tile-invoices').locator('.title')).toHaveText(/^\s*\d+\s*$/);
+    await expect(page.getByTestId('tile-invoices').locator('.title')).toHaveText(String(stats.today_invoice_count));
+
+    // The API lists at most 10: the tile then says "10+".
+    const lowStock = stats.low_stock_products;
+    expect(lowStock.length).toBeGreaterThan(0); // at least the stock-0 product above
     await expect(page.getByTestId('tile-low-stock')).toContainText('Low stock products');
-    await expect(page.getByTestId('tile-low-stock').locator('.title')).toHaveText(/^\s*[1-9]\d*\s*$/);
+    await expect(page.getByTestId('tile-low-stock').locator('.title')).toHaveText(
+        lowStock.length >= 10 ? '10+' : String(lowStock.length),
+    );
 
+    // The card lists exactly what the API returned.
     const card = page.getByTestId('low-stock-card');
-    await expect(card).toContainText('Low stock (≤ 5)');
-    const row = card.getByRole('row').filter({ hasText: name });
-    await expect(row).toContainText('Stock: 0');
+    await expect(card).toContainText(`Low stock (≤ ${stats.low_stock_threshold})`);
+    await expect(card.locator('tbody tr')).toHaveCount(lowStock.length);
+    for (const [index, product] of lowStock.entries()) {
+        const cells = card.locator('tbody tr').nth(index).getByRole('cell');
+        await expect(cells.nth(1)).toHaveText(product.name);
+        await expect(cells.nth(2)).toHaveText(`Stock: ${product.stock}`);
+    }
 
-    await row.getByRole('link', { name: `View ${name}` }).click();
+    // Our stock-0 product unless 10 older products are at stock 0 too.
+    const target = lowStock.find((p) => p.id === low.id) ?? lowStock[0];
+    // Created after the dashboard load, so it is the newest product: hidden by the search, on page 1 without it.
+    const newest = await createProduct(page, `E2E Newest ${stamp()}`, { stock: 50 });
+
+    await card.getByRole('link', { name: `View ${target.name}` }).first().click();
     await expect(page).toHaveURL(/\/products\?search=/);
-    await expect(page.getByPlaceholder('Search Product..')).toHaveValue(name);
-    await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toHaveCount(0);
+    await expect(page.getByPlaceholder('Search Product..')).toHaveValue(target.name);
+    await expect(page.getByRole('cell', { name: target.name, exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: newest.name, exact: true })).toHaveCount(0);
 
     // The sidebar link (no ?search=) on the same page clears the filter.
+    const unfiltered = responseOf(page, '/api/products', (url) => !url.searchParams.has('search'));
     await sidebar(page).getByRole('link', { name: 'Product', exact: true }).click();
+    await unfiltered;
     await expect(page).toHaveURL(/\/products$/);
     await expect(page.getByPlaceholder('Search Product..')).toHaveValue('');
-    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: newest.name, exact: true })).toBeVisible();
 
     // Quick link to the Sale screen.
     await page.goto('/');
     await page.getByTestId('tile-new-sale').click();
     await expect(page).toHaveURL(/\/sale$/);
+
+    await api(page, 'DELETE', `/api/products/${low.id}`);
+    await api(page, 'DELETE', `/api/products/${newest.id}`);
 });

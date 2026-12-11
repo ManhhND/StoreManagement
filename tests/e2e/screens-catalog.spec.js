@@ -35,12 +35,37 @@ const sidebar = (page) => page.getByRole('navigation', { name: 'Main menu' });
 const unique = (label) => `${label} ${Date.now()}`;
 const money = (digits) => new RegExp(`^\\s*${digits.replaceAll('.', '\\.')}\\s*₫\\s*$`);
 
+/** Creates a product through the API (admin session) and returns it. */
+async function createProduct(page, name, { price = 1000, stock = 10, vendorId } = {}) {
+    const [types, vendors] = await Promise.all([
+        api(page, 'GET', '/api/product-types?per_page=100'),
+        api(page, 'GET', '/api/vendors?per_page=100'),
+    ]);
+    const { data } = await api(page, 'POST', '/api/products', {
+        name,
+        product_type_id: types.data[0].id,
+        vendor_id: vendorId ?? vendors.data[0].id,
+        price,
+        stock,
+    });
+    return data;
+}
+
+/** Waits for the next successful GET of `path` (list endpoints) and returns its JSON. */
+function listResponse(page, path) {
+    return page
+        .waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === path && r.ok())
+        .then((r) => r.json());
+}
+
 test('admin: products add (type + vendor), edit price, search and delete', async ({ page }) => {
     const name = unique('E2E Cookies');
     await login(page, ADMIN);
+    // Newest first: a product created now is on page 1 whatever other specs left behind.
+    const other = await createProduct(page, unique('E2E Other Product'));
     await sidebar(page).getByRole('link', { name: 'Product', exact: true }).click();
     await expect(page).toHaveURL(/\/products$/);
-    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: other.name, exact: true })).toBeVisible();
 
     // 422 under the fields.
     await page.getByRole('button', { name: 'Add Product' }).click();
@@ -80,7 +105,7 @@ test('admin: products add (type + vendor), edit price, search and delete', async
 
     // Search (server side).
     await page.getByPlaceholder('Search Product..').fill(name);
-    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: other.name, exact: true })).toHaveCount(0);
     await expect(row).toHaveCount(1);
 
     // Delete.
@@ -88,13 +113,19 @@ test('admin: products add (type + vendor), edit price, search and delete', async
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('cell', { name, exact: true })).toHaveCount(0);
     await expect(page.getByText('No data.')).toBeVisible();
+
+    await api(page, 'DELETE', `/api/products/${other.id}`);
 });
 
 test('staff: products are read-only', async ({ page }) => {
     await login(page, STAFF);
+    const list = listResponse(page, '/api/products');
     await page.goto('/products');
+    const { data } = await list;
 
-    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toBeVisible();
+    expect(data.length).toBeGreaterThan(0);
+    await expect(page.getByRole('cell', { name: data[0].name, exact: true }).first()).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(data.length);
     await expect(page.getByRole('button', { name: 'Add Product' })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'Action' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^(Edit|Delete) / })).toHaveCount(0);
@@ -130,14 +161,7 @@ test('admin: vendors add, edit, 409 while it has products, then delete', async (
     // A product of this vendor blocks the delete (409 shown by the api client).
     const vendors = await api(page, 'GET', `/api/vendors?search=${encodeURIComponent(name)}`);
     const vendorId = vendors.data[0].id;
-    const types = await api(page, 'GET', '/api/product-types?per_page=100');
-    const { data: product } = await api(page, 'POST', '/api/products', {
-        name: unique('E2E Vendor Product'),
-        product_type_id: types.data[0].id,
-        vendor_id: vendorId,
-        price: 1000,
-        stock: 10,
-    });
+    const product = await createProduct(page, unique('E2E Vendor Product'), { vendorId });
 
     await page.getByRole('button', { name: `Delete ${name}` }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
