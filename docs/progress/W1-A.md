@@ -14,7 +14,7 @@ Branch: `worktree-agent-a6be2ad7dc6cd8087` (tách từ `refactor/laravel-12` @ `
 ## Test đã thêm (160 test, tổng suite 179)
 
 - `tests/Feature/AuthTest.php` (22): đăng nhập, cookie phiên thật qua Sanctum stateful, chống session fixation, remember, 422 sai mật khẩu / email lạ / tài khoản đã xóa, validation, 429 sau 5 lần, logout hủy phiên (id cũ không dùng lại được), đổi mật khẩu vẫn giữ phiên, `/api/user`.
-- `tests/Feature/ProfileTest.php` (17)
+- `tests/Feature/ProfileTest.php` (18)
 - `tests/Feature/VendorTest.php` (21)
 - `tests/Feature/CustomerTest.php` (24)
 - `tests/Feature/ProductTest.php` (31)
