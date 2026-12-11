@@ -28,6 +28,22 @@ const lineErrors = ref({});
  */
 const lastInvoice = ref(null);
 
+// The cart store outlives this page (and a sign-out on the same tab): a cart
+// started by another account is emptied before anyone sees it, so a sale is
+// never saved under the wrong user. Same user coming back keeps the cart.
+watch(
+    () => auth.user?.id ?? null,
+    (userId) => {
+        if (userId === null || cart.owner_id !== userId) {
+            errors.value = {};
+            lineErrors.value = {};
+            lastInvoice.value = null;
+        }
+        cart.claim(userId);
+    },
+    { immediate: true },
+);
+
 const firstError = (key) => errors.value[key]?.[0] ?? '';
 
 const canSave = computed(() => !saving.value && !cart.isEmpty && !cart.discountTooHigh);
@@ -53,6 +69,15 @@ watch(
         }
     },
 );
+
+/** On change/blur, show what the store kept ('-5' → '', '1.5' → '1'). */
+function normalizeDiscount(event) {
+    const shown = cart.discount ? String(cart.discount) : '';
+    discountText.value = shown;
+    if (event?.target && event.target.value !== shown) {
+        event.target.value = shown;
+    }
+}
 
 const note = computed({
     get: () => cart.note,
@@ -104,18 +129,24 @@ function applyServerErrors(serverErrors, sentIds) {
 
     lineErrors.value = lines;
     errors.value = fields;
-    return Object.keys(lines).map(Number);
 }
 
-/** After a stock error, learn the current stock so the cart line can show it. */
-async function refreshProducts(productIds) {
+/**
+ * After a 422, reload price and stock of every cart line so the totals on
+ * screen match what the server will charge. A product gone (404) gets a line
+ * error unless the server already gave one.
+ */
+async function refreshCart() {
+    const ids = cart.items.map((item) => item.product_id);
     await Promise.all(
-        productIds.map(async (id) => {
+        ids.map(async (id) => {
             try {
                 const { data } = await productsApi.get(id);
                 cart.updateProduct(data);
-            } catch {
-                // Deleted product (404): the line already shows the server message.
+            } catch (e) {
+                if (e?.response?.status === 404 && cart.find(id) && !(id in lineErrors.value)) {
+                    lineErrors.value = { ...lineErrors.value, [id]: 'This product is no longer available.' };
+                }
             }
         }),
     );
@@ -140,8 +171,8 @@ async function save() {
         lastInvoice.value = { id: data.id, total: data.total };
     } catch (e) {
         if (e?.response?.status === 422) {
-            const failedLines = applyServerErrors(e.response.data?.errors, sentIds);
-            await refreshProducts(failedLines);
+            applyServerErrors(e.response.data?.errors, sentIds);
+            await refreshCart();
         }
         // 401/403/419/5xx/network: reported by the api client; the cart stays as it is.
     } finally {
@@ -198,6 +229,8 @@ onMounted(() => productSearch.value?.focus());
                             placeholder="0"
                             :disabled="saving"
                             data-testid="sale-discount"
+                            @change="normalizeDiscount"
+                            @blur="normalizeDiscount"
                         />
                     </div>
                     <p v-if="cart.discountTooHigh" class="help is-danger" data-testid="discount-error">
@@ -238,7 +271,7 @@ onMounted(() => productSearch.value?.focus());
                 </div>
 
                 <div v-if="lastInvoice" class="notification is-success is-light" role="status" data-testid="sale-success">
-                    Invoice #{{ lastInvoice.id }} saved.
+                    Invoice #{{ lastInvoice.id }} saved. Total: <b data-testid="sale-success-total">{{ formatVnd(lastInvoice.total) }}</b>.
                     <router-link :to="{ name: 'invoice-detail', params: { id: lastInvoice.id } }" data-testid="sale-success-link">
                         View invoice
                     </router-link>

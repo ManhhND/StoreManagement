@@ -5,7 +5,7 @@ import { test as base, expect } from '@playwright/test';
 // never change seeded rows: each one creates its own products (unique names)
 // through the API as admin and checks stock / invoices through the API.
 
-const ADMIN = { email: 'admin@example.com', password: 'password' };
+const ADMIN = { email: 'admin@example.com', password: 'password', name: 'Administrator' };
 const STAFF = { email: 'staff@example.com', password: 'password', name: 'Staff Member' };
 
 let counter = 0;
@@ -36,7 +36,7 @@ async function createAdminApi(playwright, baseURL) {
     }
 
     await ctx.get('/sanctum/csrf-cookie');
-    const login = await call('post', '/login', ADMIN);
+    const login = await call('post', '/login', { email: ADMIN.email, password: ADMIN.password });
     expect(login.status, 'admin API login').toBe(200);
 
     const api = {
@@ -57,6 +57,20 @@ async function createAdminApi(playwright, baseURL) {
             });
             expect(created.status, 'create product').toBe(201);
             return created.body.data;
+        },
+
+        /** PUT with every field of the product form, some of them changed. */
+        async updateProduct(product, changes) {
+            const updated = await api.put(`/api/products/${product.id}`, {
+                name: product.name,
+                price: product.price,
+                stock: product.stock,
+                product_type_id: product.product_type_id,
+                vendor_id: product.vendor_id,
+                ...changes,
+            });
+            expect(updated.status, 'update product').toBe(200);
+            return updated.body.data;
         },
 
         async product(id) {
@@ -87,12 +101,16 @@ const test = base.extend({
     },
 });
 
-async function openSaleAsStaff(page) {
+async function signIn(page, user) {
     await page.goto('/login');
-    await page.getByPlaceholder('Your Email').fill(STAFF.email);
-    await page.getByPlaceholder('Your Password').fill(STAFF.password);
+    await page.getByPlaceholder('Your Email').fill(user.email);
+    await page.getByPlaceholder('Your Password').fill(user.password);
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page.getByTestId('user-greeting')).toHaveText(`Hi, ${STAFF.name}`);
+    await expect(page.getByTestId('user-greeting')).toHaveText(`Hi, ${user.name}`);
+}
+
+async function openSaleAsStaff(page) {
+    await signIn(page, STAFF);
 
     await page.goto('/sale');
     await expect(page.getByTestId('sale-user')).toHaveValue(`User: ${STAFF.name}`);
@@ -116,6 +134,7 @@ async function saveInvoice(page) {
     const banner = page.getByTestId('sale-success');
     await expect(banner).toContainText(/Invoice #\d+ saved\./);
     const id = Number((await banner.textContent()).match(/Invoice #(\d+)/)[1]);
+    await expect(page.getByTestId('sale-success-total')).toHaveText(/₫$/);
     await expect(page.getByTestId('cart-empty')).toBeVisible();
     return id;
 }
@@ -182,14 +201,7 @@ test('stock sold out meanwhile: the server error shows on the right row and noth
     await expect(rowError(page, product)).toHaveCount(0);
 
     // Someone else sells one before we press Save.
-    const update = await admin.put(`/api/products/${product.id}`, {
-        name: product.name,
-        price: product.price,
-        stock: 1,
-        product_type_id: product.product_type_id,
-        vendor_id: product.vendor_id,
-    });
-    expect(update.status).toBe(200);
+    await admin.updateProduct(product, { stock: 1 });
     const invoicesBefore = await admin.invoiceCount();
 
     await page.getByTestId('sale-save').click();
@@ -274,6 +286,16 @@ test('discount above the total disables Save', async ({ page, admin }) => {
     await expect(save).toBeEnabled();
     await expect(page.getByTestId('sale-total')).toHaveText(vnd('6.000'));
 
+    // What the input shows is what the store kept.
+    await page.getByTestId('sale-discount').fill('-5');
+    await page.getByTestId('sale-discount').blur();
+    await expect(page.getByTestId('sale-discount')).toHaveValue('');
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('14.000'));
+    await page.getByTestId('sale-discount').fill('1500.7');
+    await page.getByTestId('sale-discount').blur();
+    await expect(page.getByTestId('sale-discount')).toHaveValue('1500');
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('12.500'));
+
     // Removing the line: empty cart, Save disabled again.
     await cartRow(page, product).getByTestId('cart-remove').click();
     await expect(page.getByTestId('cart-empty')).toBeVisible();
@@ -301,6 +323,104 @@ test('a product with no stock shows "Out of stock" and cannot be added', async (
     // Esc closes the list.
     await page.getByTestId('product-search').press('Escape');
     await expect(page.getByTestId('product-results')).toBeHidden();
+});
+
+test('Enter adds the first result that is in stock', async ({ page, admin }) => {
+    const prefix = unique('Sale E2E Enter');
+    const inStock = await admin.createProduct({ name: `${prefix} available`, stock: 3 });
+    // Newest first: the sold-out one is listed above the available one.
+    await admin.createProduct({ name: `${prefix} sold out`, stock: 0 });
+    await openSaleAsStaff(page);
+
+    await page.getByTestId('product-search').fill(prefix);
+    await expect(page.getByTestId('product-result')).toHaveCount(2);
+    await expect(page.getByTestId('product-result').first()).toContainText('Out of stock');
+    await page.getByTestId('product-search').press('Enter');
+
+    await expect(page.getByTestId('cart-row')).toHaveCount(1);
+    await expect(cartRow(page, inStock)).toContainText(inStock.name);
+});
+
+test('the server total is shown when the price changed after adding to the cart', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 10 });
+    await openSaleAsStaff(page);
+
+    const row = await addToCart(page, product);
+    await row.getByTestId('cart-inc').click();
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('14.000'));
+
+    await admin.updateProduct(product, { price: 8000 });
+
+    const invoiceId = await saveInvoice(page);
+    await expect(page.getByTestId('sale-success')).toContainText(`Invoice #${invoiceId} saved.`);
+    await expect(page.getByTestId('sale-success-total')).toHaveText(vnd('16.000'));
+    const invoice = await admin.invoice(invoiceId);
+    expect(invoice).toMatchObject({ subtotal: 16000, total: 16000 });
+    expect(invoice.items[0]).toMatchObject({ unit_price: 8000, quantity: 2 });
+});
+
+test('after a 422 the cart reloads prices: a discount that no longer fits is shown', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 10 });
+    await openSaleAsStaff(page);
+
+    await addToCart(page, product);
+    await page.getByTestId('sale-discount').fill('7000');
+    await expect(page.getByTestId('sale-save')).toBeEnabled();
+
+    // Price drops below the discount before Save: the server refuses (422 on discount).
+    await admin.updateProduct(product, { price: 5000 });
+    const invoicesBefore = await admin.invoiceCount();
+    await page.getByTestId('sale-save').click();
+
+    await expect(page.getByTestId('sale-subtotal')).toHaveText(vnd('5.000'));
+    await expect(cartRow(page, product).getByTestId('cart-row-total')).toHaveText(vnd('5.000'));
+    await expect(page.getByTestId('discount-error')).toHaveText('Discount cannot exceed the total.');
+    await expect(page.getByTestId('sale-save')).toBeDisabled();
+    await expect(page.getByTestId('sale-success')).toHaveCount(0);
+    expect(await admin.invoiceCount()).toBe(invoicesBefore);
+
+    await page.getByTestId('sale-discount').fill('1000');
+    const invoiceId = await saveInvoice(page);
+    await expect(page.getByTestId('sale-success-total')).toHaveText(vnd('4.000'));
+    expect((await admin.invoice(invoiceId)).total).toBe(4000);
+});
+
+test('signing out and in as someone else on the same tab starts an empty cart', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 10 });
+    const sidebar = page.getByRole('navigation', { name: 'Main menu' });
+    await openSaleAsStaff(page);
+
+    await addToCart(page, product);
+    await page.getByTestId('sale-discount').fill('1000');
+    await page.getByTestId('sale-note').fill('staff note');
+
+    // Same user leaves /sale and comes back: the cart is kept.
+    await page.getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByTestId('user-greeting')).toBeVisible();
+    await sidebar.getByRole('link', { name: 'Sale' }).click();
+    await expect(cartRow(page, product)).toBeVisible();
+    await expect(page.getByTestId('sale-discount')).toHaveValue('1000');
+
+    // Sign out and sign in as admin without reloading the tab.
+    await page.getByRole('link', { name: 'Home' }).click();
+    await page.getByTestId('user-menu').hover();
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByPlaceholder('Your Email').fill(ADMIN.email);
+    await page.getByPlaceholder('Your Password').fill(ADMIN.password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByTestId('user-greeting')).toHaveText(`Hi, ${ADMIN.name}`);
+    await sidebar.getByRole('link', { name: 'Sale' }).click();
+
+    await expect(page.getByTestId('sale-user')).toHaveValue(`User: ${ADMIN.name}`);
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+    await expect(page.getByTestId('cart-row')).toHaveCount(0);
+    await expect(page.getByTestId('sale-discount')).toHaveValue('');
+    await expect(page.getByTestId('sale-note')).toHaveValue('');
+    await expect(page.getByTestId('sale-subtotal')).toHaveText(vnd('0'));
+    await expect(page.getByTestId('sale-total')).toHaveText(vnd('0'));
+    await expect(page.getByTestId('customer-name')).toHaveText('Walk-in customer');
+    await expect(page.getByTestId('sale-save')).toBeDisabled();
 });
 
 test('staff adds a new customer from the sale screen and sells to them', async ({ page, admin }) => {

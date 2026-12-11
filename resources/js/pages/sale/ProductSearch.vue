@@ -33,9 +33,10 @@ function choose(product) {
     clear();
 }
 
+/** Enter: the first result that is in stock; nothing when there is none. */
 async function chooseFirst() {
     await flush();
-    const first = results.value[0];
+    const first = results.value.find(inStock);
     if (first) {
         choose(first);
     }

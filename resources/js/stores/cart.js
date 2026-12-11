@@ -30,6 +30,8 @@ export const useCartStore = defineStore('cart', {
         /** whole VND ≥ 0 */
         discount: 0,
         note: '',
+        /** id of the signed-in user this cart belongs to (null = nobody yet) */
+        owner_id: null,
     }),
 
     getters: {
@@ -164,11 +166,27 @@ export const useCartStore = defineStore('cart', {
             };
         },
 
+        /**
+         * Makes the cart belong to `userId`. A cart started by someone else
+         * (another account signed in on the same tab) is emptied first, so a
+         * sale is never saved under the wrong user. Same user: kept as is.
+         * null (signed out): emptied.
+         */
+        claim(userId) {
+            const owner = userId ?? null;
+            if (owner === null || this.owner_id !== owner) {
+                this.reset();
+            }
+            this.owner_id = owner;
+        },
+
+        /** Empties the cart and forgets its owner. */
         reset() {
             this.items = [];
             this.customer = null;
             this.discount = 0;
             this.note = '';
+            this.owner_id = null;
         },
     },
 });

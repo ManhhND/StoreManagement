@@ -1,6 +1,6 @@
 # W3-B — Màn Bán hàng (POS) + store `cart` + E2E
 
-Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-12` @ d9d0732). Trạng thái: **xong, chờ review**.
+Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-12` @ d9d0732). Trạng thái: **đã sửa theo review vòng 1, chờ review lại**.
 
 ## Đã xong
 
@@ -18,9 +18,20 @@ Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-
 
 - Không dùng thông báo toàn cục (toast) cho "Invoice #N saved." và thêm/sửa khách: `AppNotifications` nằm góc dưới phải, đè lên nút Save trong 6 s (E2E đo được: click Save phải chờ toast biến mất). Dùng banner trong khối Pay (có link, điều toast không làm được). Nếu muốn dùng toast trên màn này, cần cho `AppNotifications` vị trí khác khi ở `/sale` (file ngoài phạm vi).
 
+## Review vòng 1 (đã sửa)
+
+Đã merge `refactor/laravel-12` @ f108a33 (chỉ docs/CLAUDE.md).
+
+1. [CHẶN] Giỏ của người trước còn lại cho người đăng nhập sau trên cùng tab: store `cart` có `owner_id`, action `claim(userId)` (khác chủ hoặc `null` → `reset()` rồi gán chủ mới; cùng người thì giữ giỏ), `reset()` xóa cả `owner_id`. `SalePage` `watch(() => auth.user?.id, …, { immediate: true })` gọi `claim` và xóa lỗi/banner của người trước. Vitest 6 test owner; E2E đúng kịch bản tái hiện (staff thêm món + discount 1000 → Home → quay lại /sale vẫn còn giỏ → Logout → admin → Sale: giỏ rỗng, discount rỗng, tổng 0, khách lẻ, Save disabled). Đã kiểm chứng test E2E này **fail** khi bỏ `claim`.
+2. [NÊN SỬA] Banner thành công: "Invoice #N saved. Total: <total server trả>" + link. Sau mọi 422: `refreshCart()` gọi `products.get` cho mọi dòng trong giỏ (cập nhật tên/giá/tồn kho; 404 → lỗi dòng "This product is no longer available." nếu server chưa báo). E2E: đổi giá sau khi thêm vào giỏ → banner hiện tổng theo giá mới; giá giảm dưới discount → 422 `discount` → Total làm mới, báo "Discount cannot exceed the total.", Save disabled, không có hóa đơn mới.
+3. Ô Discount: `@change`/`@blur` ghi lại giá trị đã chuẩn hóa (`-5` → rỗng, `1500.7` → `1500`). E2E trong test discount.
+4. Enter trong ô tìm sản phẩm chọn sản phẩm **còn hàng** đầu tiên; không có thì không làm gì. E2E riêng.
+
+Ghi chú hạ tầng: khi hai worktree cùng chạy `npm run test:e2e`, có thể có tranh chấp cổng 8001: cả hai thấy cổng trống, một server không bind được nhưng Playwright của nó vẫn thấy `/up` (của worktree kia) và chạy test lên server/CSDL của worktree kia. Đã gặp 2 lần (lỗi "Frozen Foods" trùng trong auth.spec, 8 test sale fail với thời gian 1,2 phút). Hai lần chạy cuối đã kiểm tra tiến trình giữ cổng 8001 là của worktree này. Đề xuất cho luồng chính: khóa (lock file) hoặc cổng riêng cho từng worktree trong `scripts/e2e-server.sh`/`playwright.config.js`.
+
 ## Lệnh kiểm tra gần nhất
 
 - `npm run build`: sạch.
-- `npm run test:unit`: 60 pass (6 file).
-- `npm run test:e2e`: 14 pass (auth 7, sale 6, smoke 1).
+- `npm run test:unit`: 66 pass (6 file; cart 39).
+- `npm run test:e2e`: 18 pass (auth 7, sale 10, smoke 1), hai lần liên tiếp.
 - `php artisan test`: 243 pass.

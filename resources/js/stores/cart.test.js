@@ -278,6 +278,76 @@ describe('cart store', () => {
         expect(cart.customer).toBeNull();
         expect(cart.discount).toBe(0);
         expect(cart.note).toBe('');
+        expect(cart.owner_id).toBeNull();
     });
 
+    describe('owner', () => {
+        function fill() {
+            cart.add(water);
+            cart.setCustomer({ id: 4, name: 'An', phone: '0901' });
+            cart.setDiscount(1000);
+            cart.setNote('x');
+        }
+
+        it('starts without an owner', () => {
+            expect(cart.owner_id).toBeNull();
+        });
+
+        it('the same user claiming again keeps the cart (leaving /sale and coming back)', () => {
+            cart.claim(2);
+            fill();
+
+            cart.claim(2);
+
+            expect(cart.owner_id).toBe(2);
+            expect(cart.items).toHaveLength(1);
+            expect(cart.discount).toBe(1000);
+            expect(cart.customer).not.toBeNull();
+            expect(cart.note).toBe('x');
+        });
+
+        it('another user claiming empties the cart and takes it over', () => {
+            cart.claim(2);
+            fill();
+
+            cart.claim(1);
+
+            expect(cart.owner_id).toBe(1);
+            expect(cart.items).toEqual([]);
+            expect(cart.customer).toBeNull();
+            expect(cart.discount).toBe(0);
+            expect(cart.note).toBe('');
+        });
+
+        it('claim(null) (signed out) empties the cart', () => {
+            cart.claim(2);
+            fill();
+
+            cart.claim(null);
+            expect(cart.owner_id).toBeNull();
+            expect(cart.isEmpty).toBe(true);
+            expect(cart.discount).toBe(0);
+
+            cart.claim(undefined);
+            expect(cart.owner_id).toBeNull();
+        });
+
+        it('a cart filled before any claim is emptied when a user claims it', () => {
+            fill();
+
+            cart.claim(2);
+
+            expect(cart.isEmpty).toBe(true);
+            expect(cart.owner_id).toBe(2);
+        });
+
+        it('reset forgets the owner; toPayload never sends it', () => {
+            cart.claim(2);
+            fill();
+            expect(cart.toPayload()).not.toHaveProperty('owner_id');
+
+            cart.reset();
+            expect(cart.owner_id).toBeNull();
+        });
+    });
 });
