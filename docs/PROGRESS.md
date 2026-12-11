@@ -10,7 +10,7 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `3e9b799` (sau khi ghép W1-A và W1-B: 243 test pass trên SQLite và MySQL, pint/phpstan sạch, build ok)
 - **Bước tiếp theo:** chờ báo cáo W2 → review W2 → ghép → chạy toàn bộ kiểm tra (gồm e2e, lúc này `auth.spec.js` phải pass thật vì backend login đã có) → nghiệm thu đợt 2 → giao W3-A, W3-B song song.
-- **Đang dở:** W2 (worktree agent, tách từ 63591e2 hoặc mới hơn; chưa có backend W1 trên branch của nó).
+- **Đang dở:** W2 đang review (branch `worktree-agent-afddcd4d53cd66fe5` @ `446719b`).
 - **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
@@ -22,7 +22,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 0 | Nền chung (luồng chính) | nghiệm thu xong | `refactor/laravel-12` | `e57fb8d`; CI chưa chạy (chờ push) |
 | 1 | W1-A Auth và danh mục | đã ghép | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` → merge `731d6b7` | 160 test; review: không lỗi chặn |
 | 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
-| 2 | W2 Khung frontend | đang làm | worktree agent | giao khi W1-B xong |
+| 2 | W2 Khung frontend | đang review | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | chưa bắt đầu | | |
 | 3 | W3-B Màn Bán hàng | chưa bắt đầu | | |
 | 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
@@ -45,6 +45,7 @@ Ghi các quyết định đưa ra trong lúc làm mà kế hoạch chưa có (ng
 - 2026-12-12 (luồng chính, góp ý review W1-A): admin đổi mật khẩu của **chính mình** qua `PUT /api/users/{id}` bị đăng xuất ở request sau (AuthenticateSession thấy hash đổi). Không sửa backend; màn Nhân viên (W3-A) ẩn ô mật khẩu khi sửa chính mình và hướng sang màn Hồ sơ.
 - 2026-12-12 (luồng chính, góp ý review W1-A): email không chuẩn hóa chữ thường (SQLite phân biệt hoa thường, MySQL không). Chấp nhận trong lần refactor này; production dùng MySQL.
 - 2026-12-12 (luồng chính, góp ý review W1-A): kiểm tra "còn sản phẩm" trước khi xóa ProductType/Vendor không khóa; tranh chấp hiếm, chấp nhận.
+- 2026-12-12 (luồng chính, theo báo cáo W2): giới hạn đăng nhập đọc từ `STORE_LOGIN_ATTEMPTS_PER_MINUTE` (mặc định 5); server E2E đặt 1000 để chạy lại test không gặp 429 (`0fb8c54`).
 - 2026-12-12 (luồng chính): `APP_TIMEZONE` mặc định `Asia/Ho_Chi_Minh` để "hôm nay" trên Dashboard đúng giờ Việt Nam.
 
 ## Nhật ký
@@ -59,6 +60,11 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 2: nhận báo cáo W2, giao review W2
+- W2 báo xong (`worktree-agent-afddcd4d53cd66fe5` @ `446719b`): khung Vue 3 (router + guard, api/, store auth, layout, component dùng chung, useResource), LoginPage và ProductTypesPage hoàn chỉnh, placeholder các màn đợt 3; 27 Vitest pass; E2E 3 pass + 5 fail vì branch chưa có backend W1-A (agent tự thử với backend tạm thì 8/8 pass).
+- Luồng chính: giới hạn đăng nhập cấu hình được (`0fb8c54`). Giao agent review W2 (có chạy E2E trên bản ghép tạm với backend W1).
+- Bước tiếp theo: kết quả review W2 → ghép → chạy toàn bộ kiểm tra gồm E2E → nghiệm thu đợt 2 → giao W3-A, W3-B.
 
 ### 2026-12-12 — Đợt 1: ghép W1-A, W1-B; nghiệm thu đợt 1 (trên máy)
 - Review W1-A: không lỗi chặn, 4 góp ý (ghi ở "Quyết định phát sinh"); reviewer chạy 179 pass trên SQLite và MySQL.
