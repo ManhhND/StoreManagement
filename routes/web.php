@@ -1,75 +1,19 @@
 <?php
 
+use App\Http\Controllers\Auth\SessionController;
+use Illuminate\Support\Facades\Route;
+
 /*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
+| Session endpoints for the SPA (Sanctum). Fetch /sanctum/csrf-cookie first.
+| Only the main thread edits this file.
 */
+Route::post('/login', [SessionController::class, 'store'])->middleware('throttle:login');
+Route::post('/logout', [SessionController::class, 'destroy'])->middleware('auth');
 
-use App\Product;
-use Illuminate\Support\Facades\Input;
-
-Route::get('/', function () {
-    return view('layouts/master');
-});
-Route::get('/ex', function () {
-    return view('welcome');
-});
-Route::post('/login','SignInController@postLogin');
-Route::post('/logout','SignInController@logout');
-
-
-Route::middleware('jwt.refresh')->get('/refresh', 'SignInController@refresh');
-Route::group(['middleware'=>'jwt.auth'], function(){
-
-    Route::get('/products','ProductsController@getAllProduct');
-    Route::get('/types','ProductTypesController@getAllType');
-    Route::get('/customers','CustomersController@getAllCustomer');
-    Route::get('/vendors','VendorsController@getAllVendor');
-    Route::get('/users','UsersController@getUsers');
-    Route::get('/userInfo','SignInController@getUserInfo');
-    Route::get('/invoices','InvoicesController@getAllInvoice');
-});
-
-Route::post('/addProduct','ProductsController@addProduct');
-Route::post('/editProduct','ProductsController@editProduct');
-Route::get('/editingProduct/{id}','ProductsController@editingProduct');
-Route::post('/deleteProduct/{id}','ProductsController@deleteProduct');
-
-Route::post('/addType','ProductTypesController@addType');
-Route::post('/editType','ProductTypesController@editType');
-Route::get('/editingType/{id}','ProductTypesController@editingType');
-Route::post('/deleteType/{id}','ProductTypesController@deleteType');
-
-Route::post('/addCustomer','CustomersController@addCustomer');
-Route::post('/editCustomer','CustomersController@editCustomer');
-Route::get('/editingCustomer/{id}','CustomersController@editingCustomer');
-Route::get('lastestCustomer','CustomersController@getLastestCustomer');
-Route::post('/deleteCustomer/{id}','CustomersController@deleteCustomer');
-
-Route::post('/addVendor','VendorsController@addVendor');
-Route::post('/editVendor','VendorsController@editVendor');
-Route::get('/editingVendor/{id}','VendorsController@editingVendor');
-Route::post('/deleteVendor/{id}','VendorsController@deleteVendor');
-
-Route::post('/addUser','UsersController@addUser');
-Route::post('/editUser','UsersController@editUser');
-Route::get('/editingUser/{id}','UsersController@editingUser');
-Route::post('/deleteUser/{id}','UsersController@deleteUser');
-
-Route::post('addInvoice','InvoicesController@addInvoice');
-Route::get('getCurrentInvoiceID','InvoicesController@getCurrentInvoiceID');
-Route::post('addInvoiceDetail','InvoicesController@addInvoiceDetail');
-Route::post('updateQtyDetail','InvoicesController@updateQtyDetail');
-
-Route::post('/search', 'ProductsController@search');
-Route::post('/searchCustomer', 'CustomersController@searchCustomer');
-// window.axios.defaults.headers.common['Authorization'] = 'Bearer' + localStorage.getItem('token');
-
-
-
+/*
+| Every other GET serves the Vue SPA (history mode). Vue Router handles
+| /login, /sale, /products, ... and the 404 page.
+*/
+Route::view('/{any?}', 'app')
+    ->where('any', '^(?!api/|sanctum/|up$).*$')
+    ->name('spa');

@@ -1,26 +1,9 @@
-import './bootstrap';
-import axios from 'axios';
-import router from './routes';
+// Placeholder entry from wave 0 so `npm run build` works.
+// Ticket W2 replaces this with the real Vue 3 app (router, Pinia, layout).
+import 'bulma/css/bulma.css';
+import '@fortawesome/fontawesome-free/css/all.css';
+import { createApp, h } from 'vue';
 
-
-window.Vue = require('vue');
-
-// Vue.component('productList', require('./components/Product'));
-Vue.filter('toCurrency', function (value) {
-    if (typeof value !== "number") {
-        return value;
-    }
-    var formatter = new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        minimumFractionDigits: 0,
-        currency: 'VND',
-    });
-    return formatter.format(value);
-});
-
-new Vue({
-    el: '#app',
-    router,
-    axios,
-
-});
+createApp({
+    render: () => h('section', { class: 'section' }, [h('h1', { class: 'title' }, 'StoreManagement')]),
+}).mount('#app');
