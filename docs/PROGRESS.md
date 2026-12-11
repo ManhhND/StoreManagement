@@ -6,12 +6,12 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 3 (W3-A đã ghép; W3-B đang sửa lỗi cuối sau review vòng 2)
+- **Đợt hiện tại:** 4 (luồng chính: chạy thử trên trình duyệt, đối chiếu `docs/FEATURES.md`, README). Đợt 3 nghiệm thu xong.
 - **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `0962055` (sau khi ghép W3-A: build ok, Vitest 27/27, test 243 pass, E2E 20/20 trên cổng 8011)
-- **Bước tiếp theo:** nhận bản sửa W3-B → luồng chính tự kiểm (đã hết 2 vòng review) → ghép W3-B → chạy toàn bộ kiểm tra gồm MySQL và E2E (chạy E2E vài lần để chắc không chập chờn) → nghiệm thu đợt 3 → đợt 4.
-- **Đang dở:** W3-B (branch `worktree-agent-ab82442cc79de8487`).
-- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" chờ bước này.
+- **Commit cuối đã kiểm tra:** `0e94130` (sau khi ghép W3-B: test 243 pass SQLite + MySQL, pint/phpstan sạch, build ok, Vitest 68/68, E2E 31/31 ba lần liên tiếp)
+- **Bước tiếp theo:** chạy thử ứng dụng trên trình duyệt theo từng dòng `docs/FEATURES.md` và đánh dấu `[x]`; viết README; dọn worktree của agent; chờ người dùng push để CI chạy rồi gộp vào `master`.
+- **Đang dở:** không có phiếu agent nào.
+- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" và việc gộp vào `master` chờ bước này và sự đồng ý của người dùng.
 
 ## Trạng thái các đợt và phiếu
 
@@ -24,8 +24,8 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đã ghép (merge `9710d9d`) | `worktree-agent-a5894e81d7ac923e2` @ `4945bfd` | E2E 19/19, Vitest 27/27, test 243 |
-| 3 | W3-B Màn Bán hàng | đang sửa sau review vòng 2 | `worktree-agent-ab82442cc79de8487` @ `f6b7c1e` | E2E 14/14, Vitest 60, test 243 |
-| 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
+| 3 | W3-B Màn Bán hàng | đã ghép (merge `0e94130`) | `worktree-agent-ab82442cc79de8487` @ `a99d6b7` | E2E 14/14, Vitest 60, test 243 |
+| 4 | Hoàn thiện (luồng chính) | đang làm | `refactor/laravel-12` | |
 
 ## Quyết định phát sinh
 
@@ -64,6 +64,12 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 3: ghép W3-B, nghiệm thu đợt 3
+- W3-B sửa lỗi sau review vòng 2 (`a99d6b7`): `reset()` giữ `owner_id`, `claim(null)` không reset; Vitest 41 cho cart, E2E thêm lưu → quay lại giữ giỏ và hết phiên → đăng nhập lại giữ giỏ. Luồng chính tự kiểm diff (hết 2 vòng review): đạt.
+- Ghép W3-B (`0e94130`), không xung đột. Lệnh kiểm tra: test 243 pass (SQLite) và 243 pass (MySQL), pint sạch, phpstan sạch, build ok, Vitest 68/68, E2E 31/31 ba lần liên tiếp (cổng 8011) — không còn chập chờn.
+- Nghiệm thu đợt 3: mọi màn chạy trên trình duyệt (E2E), tạo hóa đơn trừ tồn kho đúng, E2E Bán hàng pass, không còn lỗi chặn.
+- Bước tiếp theo: đợt 4.
 
 ### 2026-12-12 — Đợt 3: ghép W3-A; W3-B review vòng 2
 - W3-A sửa vòng 1 (`4945bfd`): E2E không phụ thuộc dữ liệu spec khác (tự tạo, tự dọn), tự hạ quyền không còn toast 403, "10+". W3-A chỉ có 1 vòng review → luồng chính tự xem phần sửa: đạt. Ghép W3-A (`9710d9d`).
