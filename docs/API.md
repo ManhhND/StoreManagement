@@ -300,7 +300,7 @@ Hóa đơn chỉ tạo và xem; không có sửa, không có xóa.
 | POST | `/api/invoices` | mọi người | 201 `{ data: Invoice }` có `items` |
 | GET | `/api/invoices/{id}` | mọi người | 200 có `items`. Staff xem hóa đơn của người khác → **404** |
 
-`?search=` trên danh sách: nếu là số thì khớp đúng `id` hóa đơn, ngoài ra tìm "chứa" trên tên và số điện thoại khách hàng (kể cả khách đã xóa). Hóa đơn khách lẻ không khớp tìm theo tên.
+`?search=` trên danh sách: tìm "chứa" (không phân biệt hoa thường) trên tên và số điện thoại khách hàng (kể cả khách đã xóa). Ngoài ra, nếu chuỗi tìm chỉ gồm chữ số thì cũng khớp hóa đơn có `id` **bằng đúng** số đó (tức `12` trả hóa đơn #12 **và** hóa đơn của khách có điện thoại chứa `12`). Hóa đơn khách lẻ chỉ khớp theo `id`.
 
 Invoice trong danh sách (không có `items`):
 
