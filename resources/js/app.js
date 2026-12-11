@@ -1,9 +1,29 @@
-// Placeholder entry from wave 0 so `npm run build` works.
-// Ticket W2 replaces this with the real Vue 3 app (router, Pinia, layout).
 import 'bulma/css/bulma.css';
 import '@fortawesome/fontawesome-free/css/all.css';
-import { createApp, h } from 'vue';
+import { createPinia } from 'pinia';
+import { createApp, markRaw } from 'vue';
+import App from './App.vue';
+import { configureClient } from './api/client';
+import router from './router';
+import { useAuthStore } from './stores/auth';
 
-createApp({
-    render: () => h('section', { class: 'section' }, [h('h1', { class: 'title' }, 'StoreManagement')]),
-}).mount('#app');
+const app = createApp(App);
+const pinia = createPinia();
+
+// Stores can navigate (auth.logout() → /login) without importing the router.
+pinia.use(() => ({ router: markRaw(router) }));
+
+// Any 401 outside the session check: the session expired, go sign in again.
+configureClient({
+    onUnauthorized() {
+        useAuthStore(pinia).clear();
+        const current = router.currentRoute.value;
+        if (current.name !== 'login') {
+            router.push({ name: 'login', query: { redirect: current.fullPath } });
+        }
+    },
+});
+
+app.use(pinia);
+app.use(router);
+app.mount('#app');
