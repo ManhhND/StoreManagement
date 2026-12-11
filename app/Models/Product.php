@@ -40,6 +40,8 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'product_type_id' => 'integer',
+            'vendor_id' => 'integer',
             'price' => 'integer',
             'stock' => 'integer',
         ];

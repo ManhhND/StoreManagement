@@ -38,6 +38,8 @@ class InvoiceItem extends Model
     protected function casts(): array
     {
         return [
+            'invoice_id' => 'integer',
+            'product_id' => 'integer',
             'quantity' => 'integer',
             'unit_price' => 'integer',
             'line_total' => 'integer',

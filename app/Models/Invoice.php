@@ -47,6 +47,8 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
+            'customer_id' => 'integer',
             'subtotal' => 'integer',
             'discount' => 'integer',
             'total' => 'integer',
