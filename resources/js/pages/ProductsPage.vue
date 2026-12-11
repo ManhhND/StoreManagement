@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import productTypesApi from '@/api/productTypes';
 import productsApi from '@/api/products';
@@ -25,12 +25,20 @@ const { rows, meta, loading, search, page, errors, saving, fetch, save, remove, 
 });
 
 // The dashboard links here with ?search=<product name>.
-const initialSearch = typeof route.query.search === 'string' ? route.query.search.trim() : '';
+const querySearch = () => (typeof route.query.search === 'string' ? route.query.search.trim() : '');
+const initialSearch = querySearch();
 if (initialSearch) {
     search.value = initialSearch; // the search watcher fetches
 } else {
     fetch();
 }
+// Same page, new ?search= (e.g. sidebar link back to /products): follow it.
+watch(
+    () => route.query.search,
+    () => {
+        search.value = querySearch();
+    },
+);
 
 const columns = [
     { key: 'id', label: 'ID' },

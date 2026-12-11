@@ -171,6 +171,12 @@ test('dashboard: tiles, low stock list and its link to products', async ({ page 
     await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toHaveCount(0);
 
+    // The sidebar link (no ?search=) on the same page clears the filter.
+    await sidebar(page).getByRole('link', { name: 'Product', exact: true }).click();
+    await expect(page).toHaveURL(/\/products$/);
+    await expect(page.getByPlaceholder('Search Product..')).toHaveValue('');
+    await expect(page.getByRole('cell', { name: 'Mineral Water 500ml', exact: true })).toBeVisible();
+
     // Quick link to the Sale screen.
     await page.goto('/');
     await page.getByTestId('tile-new-sale').click();
