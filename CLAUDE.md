@@ -58,6 +58,8 @@ tests/Feature/              test Pest, một file mỗi resource/luồng
 - Mỗi endpoint có test cho: thành công, lỗi validation, lỗi phân quyền (401 khách, 403 staff khi cần). Test kiểm tra **hành vi** (dữ liệu trong CSDL, JSON trả về), không chỉ mã trạng thái.
 - Test luồng hóa đơn đặt trong `tests/Feature/Invoice*Test.php`: CI chạy lại chúng trên MySQL.
 - E2E: Playwright trong `tests/e2e/`, chạy với server riêng trên cổng 8001 và CSDL `database/e2e.sqlite` (xem `playwright.config.js`). Tài khoản seed: `admin@example.com` / `password`, `staff@example.com` / `password`.
+  - Mọi spec chạy tuần tự trên **cùng một CSDL seed**: không sửa/xóa dữ liệu seed, tự tạo dữ liệu riêng với tên duy nhất, không assert số tuyệt đối có thể bị spec khác làm đổi.
+  - Gọi API trong E2E bằng `page.request` sau khi đăng nhập trên `page`: gửi `Accept: application/json`, `X-XSRF-TOKEN` (= `decodeURIComponent` của cookie `XSRF-TOKEN`) **và `Referer` cùng origin** (`http://127.0.0.1:8001/`) — thiếu `Referer` thì Sanctum không coi request là stateful và trả 401.
 
 ## Lệnh kiểm tra (bắt buộc trước khi báo xong)
 

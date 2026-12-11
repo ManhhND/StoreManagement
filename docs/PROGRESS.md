@@ -10,7 +10,7 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `db9137d` (sau khi ghép W2: test 243 pass SQLite + MySQL, pint/phpstan sạch, build ok, Vitest 27/27, E2E 8/8)
 - **Bước tiếp theo:** chờ báo cáo W3-A, W3-B → review (W3-B tối đa 2 vòng) → ghép W3-A rồi W3-B → chạy toàn bộ kiểm tra gồm E2E → nghiệm thu đợt 3 → đợt 4.
-- **Đang dở:** W3-A, W3-B (worktree agent; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm vì worktree có thể tạo từ `master`).
+- **Đang dở:** W3-A (đang review), W3-B (đang làm) (worktree agent; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm vì worktree có thể tạo từ `master`).
 - **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow`. Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
@@ -23,7 +23,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 1 | W1-A Auth và danh mục | đã ghép | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` → merge `731d6b7` | 160 test; review: không lỗi chặn |
 | 1 | W1-B Hóa đơn và Dashboard | đã ghép (merge `3e9b799`) | `worktree-agent-aba2f97669a122160` @ `e00075d` | 64 test, 83 pass SQLite + MySQL |
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
-| 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đang làm | worktree agent (tách từ `db9137d` trở lên) | |
+| 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đang review | `worktree-agent-a5894e81d7ac923e2` @ `a91cc94` | E2E 19/19, Vitest 27/27, test 243 |
 | 3 | W3-B Màn Bán hàng | đang làm | worktree agent (tách từ `db9137d` trở lên) | |
 | 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
 
@@ -62,6 +62,11 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 3: nhận báo cáo W3-A, giao review W3-A
+- W3-A báo xong (`a91cc94`): 8 màn, 11 test E2E mới (`screens-*.spec.js`), toàn bộ E2E 19/19 pass trên branch phiếu.
+- Luồng chính: ghi vào `CLAUDE.md` quy tắc E2E dùng chung (dữ liệu riêng; `page.request` cần `Referer` cùng origin). Đề xuất gom helper E2E (`login`, `api`) vào `tests/e2e/helpers.js` sau khi ghép W3-B.
+- Bước tiếp theo: chờ review W3-A và báo cáo W3-B.
 
 ### 2026-12-12 — Đợt 2: ghép W2, nghiệm thu; Đợt 3: giao W3-A, W3-B
 - Review W2: không lỗi chặn, 9 góp ý (open redirect, XSS, interceptor, useResource đã kiểm chứng đúng; reviewer chạy E2E 8/8 trên bản ghép tạm).
