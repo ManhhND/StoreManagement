@@ -6,12 +6,12 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 0 (đang làm — nền chung đã dựng xong, chưa đưa vào repo)
+- **Đợt hiện tại:** 1 (đang làm — W1-A và W1-B giao song song cho 2 agent, mỗi agent một worktree)
 - **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `aa29174` (chỉ có `docs/`; mã vẫn là Laravel 5.6 cũ)
-- **Bước tiếp theo:** thay mã cũ bằng khung Laravel 12 đã dựng ở scratchpad (`/private/tmp/claude-501/s/098795883082/scratchpad/l12`): xóa mọi thứ trừ `.git`, `docs/`; chép `l12/.` vào repo; chạy lại lệnh kiểm tra; commit; đẩy branch để CI chạy; nghiệm thu đợt 0.
-- **Đang dở:** bước xóa mã cũ cần người dùng duyệt. Nếu scratchpad đã mất, dựng lại theo mục nhật ký 2026-12-12 "Đợt 0: dựng nền" bên dưới.
-- **Vướng mắc / chờ người dùng:** duyệt việc xóa mã cũ trong repo.
+- **Commit cuối đã kiểm tra:** `e57fb8d` (đợt 0: test 19 pass trên SQLite và MySQL, pint/phpstan sạch, build ok, e2e smoke pass)
+- **Bước tiếp theo:** chờ báo cáo W1-A, W1-B → review từng phiếu (agent review) → ghép W1-A rồi W1-B → chạy lại lệnh kiểm tra (gồm MySQL) → nghiệm thu đợt 1. Khi một phiếu W1 xong thì giao W2.
+- **Đang dở:** W1-A, W1-B (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
+- **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow` (cần cho `.github/workflows/ci.yml`). Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
 
@@ -19,9 +19,9 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 
 | Đợt | Phiếu | Trạng thái | Branch / worktree | Ghi chú |
 |---|---|---|---|---|
-| 0 | Nền chung (luồng chính) | đang làm | `refactor/laravel-12` | Đã dựng ở scratchpad, chờ đưa vào repo |
-| 1 | W1-A Auth và danh mục | chưa bắt đầu | | |
-| 1 | W1-B Hóa đơn và Dashboard | chưa bắt đầu | | |
+| 0 | Nền chung (luồng chính) | nghiệm thu xong | `refactor/laravel-12` | `e57fb8d`; CI chưa chạy (chờ push) |
+| 1 | W1-A Auth và danh mục | đang làm | worktree agent (tách từ `e57fb8d`) | |
+| 1 | W1-B Hóa đơn và Dashboard | đang làm | worktree agent (tách từ `e57fb8d`) | |
 | 2 | W2 Khung frontend | chưa bắt đầu | | |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | chưa bắt đầu | | |
 | 3 | W3-B Màn Bán hàng | chưa bắt đầu | | |
@@ -55,9 +55,16 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Bước tiếp theo: ...
 ```
 
+### 2026-12-12 — Đợt 0: nghiệm thu; Đợt 1: giao W1-A, W1-B
+- Đã làm: thay mã cũ bằng khung Laravel 12 (commit `e57fb8d`). Giao W1-A và W1-B cho 2 agent chạy song song, mỗi agent một worktree riêng.
+- Commit: `e57fb8d` trên `refactor/laravel-12`
+- Lệnh kiểm tra: test 19 pass (SQLite; MySQL 8 qua Docker cũng pass), pint sạch, phpstan sạch, build ok, e2e smoke pass
+- Còn dở / vấn đề: push bị từ chối (thiếu scope `workflow`), CI chưa chạy.
+- Bước tiếp theo: như mục "Tiếp tục từ đâu".
+
 ### 2026-12-12 — Đợt 0: dựng nền (chưa vào repo)
 - Đã làm: tạo branch `refactor/laravel-12`, commit `docs/` và `docs/FEATURES.md` (danh sách tính năng chuẩn). Dựng Laravel 12.77 mới ở scratchpad, gồm: Sanctum (SPA, `statefulApi()`), Pest 3, Larastan 3 (level 6), Pint; Vue 3, Vue Router 4, Pinia, Bulma 0.9.4, Font Awesome 6, Vite 6, Vitest, Playwright. Migration 7 bảng theo kế hoạch (khóa ngoại, index, soft delete, tiền integer), model + factory + `DemoSeeder`, seeder lấy tài khoản từ `SEED_*` trong `.env`. `config/store.php` (ngưỡng sắp hết hàng). Toàn bộ route trong `routes/api.php`, `routes/web.php` + controller stub (501) cho W1-A/W1-B. Resource mẫu ProductType đầy đủ (policy, request, resource, controller, 19 test). `UserResource`, trait `Searchable`, helper `perPage()`, rate limiter `login`. `CLAUDE.md`, `docs/API.md`. `playwright.config.js` + `scripts/e2e-server.sh` + smoke test. Workflow `.github/workflows/ci.yml` (lint, test SQLite, test MySQL, build, E2E).
-- Commit: chưa (mã còn ở scratchpad)
+- Commit: đưa vào repo ở `e57fb8d`
 - Lệnh kiểm tra (ở scratchpad): test 19 pass (SQLite và MySQL 8 qua Docker), pint sạch, phpstan sạch, build ok, e2e smoke pass
 - Còn dở / vấn đề: chờ duyệt xóa mã cũ trong repo
 - Bước tiếp theo: như mục "Tiếp tục từ đâu".
