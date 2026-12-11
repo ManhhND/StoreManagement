@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import invoicesApi from '@/api/invoices';
 import productsApi from '@/api/products';
-import { notifySuccess } from '@/composables/useNotifications';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
 import { formatVnd } from '@/utils/format';
@@ -22,7 +21,11 @@ const saving = ref(false);
 const errors = ref({});
 /** Server messages for cart lines, keyed by product_id. */
 const lineErrors = ref({});
-/** Last saved invoice, for the "saved" banner with its link. */
+/**
+ * Last saved invoice, for the "Invoice #N saved." banner with its link. Shown
+ * in the pay block instead of a global toast: the toasts sit bottom-right,
+ * right over the Save button, and would block the next sale for 6 s.
+ */
 const lastInvoice = ref(null);
 
 const firstError = (key) => errors.value[key]?.[0] ?? '';
@@ -135,7 +138,6 @@ async function save() {
         errors.value = {};
         lineErrors.value = {};
         lastInvoice.value = { id: data.id, total: data.total };
-        notifySuccess(`Invoice #${data.id} saved.`);
     } catch (e) {
         if (e?.response?.status === 422) {
             const failedLines = applyServerErrors(e.response.data?.errors, sentIds);

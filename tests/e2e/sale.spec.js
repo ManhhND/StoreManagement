@@ -116,7 +116,6 @@ async function saveInvoice(page) {
     const banner = page.getByTestId('sale-success');
     await expect(banner).toContainText(/Invoice #\d+ saved\./);
     const id = Number((await banner.textContent()).match(/Invoice #(\d+)/)[1]);
-    await expect(page.getByTestId('app-notification').filter({ hasText: `Invoice #${id} saved.` })).toBeVisible();
     await expect(page.getByTestId('cart-empty')).toBeVisible();
     return id;
 }
@@ -291,7 +290,9 @@ test('a product with no stock shows "Out of stock" and cannot be added', async (
     await expect(result).toContainText('Out of stock');
     await expect(result).toContainText('Stock: 0');
 
-    await result.click();
+    // aria-disabled: Playwright would wait for it to be enabled, so click anyway like a user would.
+    await expect(result).toHaveAttribute('aria-disabled', 'true');
+    await result.click({ force: true });
     await page.getByTestId('product-search').press('Enter');
 
     await expect(page.getByTestId('cart-row')).toHaveCount(0);

@@ -3,7 +3,6 @@ import { reactive, ref, watch } from 'vue';
 import customersApi from '@/api/customers';
 import FormField from '@/components/FormField.vue';
 import FormModal from '@/components/FormModal.vue';
-import { notifySuccess } from '@/composables/useNotifications';
 import { useCartStore } from '@/stores/cart';
 import { useLiveSearch } from './useLiveSearch';
 
@@ -121,13 +120,11 @@ async function submit() {
     };
 
     try {
-        const creating = editingId.value === null;
-        const { data } = creating
+        const { data } = editingId.value === null
             ? await customersApi.create(payload)
             : await customersApi.update(editingId.value, payload);
         modalOpen.value = false;
         choose(data);
-        notifySuccess(creating ? `Customer "${data.name}" added.` : `Customer "${data.name}" updated.`);
     } catch (e) {
         if (e?.response?.status === 422) {
             errors.value = e.response.data?.errors ?? {};
