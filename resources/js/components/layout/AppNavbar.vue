@@ -1,15 +1,20 @@
 <script setup>
 import { computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 
 const auth = useAuthStore();
+const route = useRoute();
+
+/** Items with `prefix` stay highlighted on their sub-pages (e.g. /invoices/12). */
+const isUnder = (item) => item.prefix === true && route.path.startsWith(`${item.to}/`);
 
 const adminItems = computed(() =>
     [
         { to: '/sale', icon: 'fas fa-shopping-cart', label: 'Sale' },
         { to: '/products', icon: 'fas fa-cube', label: 'Product' },
         { to: '/product-types', icon: 'fas fa-list-ul', label: 'Product Type' },
-        { to: '/invoices', icon: 'fas fa-file-invoice', label: 'Invoice' },
+        { to: '/invoices', icon: 'fas fa-file-invoice', label: 'Invoice', prefix: true },
         { to: '/users', icon: 'fas fa-user', label: 'User', adminOnly: true },
         { to: '/customers', icon: 'fas fa-users', label: 'Customer' },
         { to: '/vendors', icon: 'fas fa-industry', label: 'Vendor' },
@@ -32,7 +37,7 @@ const adminItems = computed(() =>
             <p class="menu-label"><b>Administration</b></p>
             <ul class="menu-list">
                 <li v-for="item in adminItems" :key="item.to">
-                    <router-link :to="item.to">
+                    <router-link :to="item.to" :class="{ 'is-active': isUnder(item) }">
                         <span class="icon is-small" aria-hidden="true"><i :class="item.icon"></i></span>
                         {{ item.label }}
                     </router-link>
