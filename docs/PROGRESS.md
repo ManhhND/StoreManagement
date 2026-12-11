@@ -10,7 +10,7 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `e57fb8d` (đợt 0: test 19 pass trên SQLite và MySQL, pint/phpstan sạch, build ok, e2e smoke pass)
 - **Bước tiếp theo:** chờ báo cáo W1-A, W1-B → review từng phiếu (agent review) → ghép W1-A rồi W1-B → chạy lại lệnh kiểm tra (gồm MySQL) → nghiệm thu đợt 1. Khi một phiếu W1 xong thì giao W2.
-- **Đang dở:** W1-A, W1-B (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
+- **Đang dở:** W1-A (đang review), W1-B (đang sửa sau review vòng 1), W2 (đang làm) (xem bảng dưới; tiến độ chi tiết ở `docs/progress/W1-A.md`, `docs/progress/W1-B.md` trên branch của phiếu).
 - **Vướng mắc / chờ người dùng:** chưa đẩy được branch lên GitHub vì token `gh` thiếu scope `workflow` (cần cho `.github/workflows/ci.yml`). Người dùng chạy `gh auth refresh -h github.com -s workflow` rồi `git push -u origin refactor/laravel-12`. Tiêu chí "CI chạy xanh" của đợt 0 và 1 chờ bước này; tạm thay bằng chạy đủ lệnh kiểm tra trên máy, gồm MySQL 8 qua Docker (container `sm-mysql`, cổng 33061).
 
 ## Trạng thái các đợt và phiếu
@@ -20,9 +20,9 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | Đợt | Phiếu | Trạng thái | Branch / worktree | Ghi chú |
 |---|---|---|---|---|
 | 0 | Nền chung (luồng chính) | nghiệm thu xong | `refactor/laravel-12` | `e57fb8d`; CI chưa chạy (chờ push) |
-| 1 | W1-A Auth và danh mục | đang làm | worktree agent (tách từ `e57fb8d`) | |
-| 1 | W1-B Hóa đơn và Dashboard | đang làm | worktree agent (tách từ `e57fb8d`) | |
-| 2 | W2 Khung frontend | chưa bắt đầu | | |
+| 1 | W1-A Auth và danh mục | chờ review | `worktree-agent-a6be2ad7dc6cd8087` @ `287a8af` | 160 test, SQLite pass; MySQL chưa chạy |
+| 1 | W1-B Hóa đơn và Dashboard | đang sửa sau review | `worktree-agent-aba2f97669a122160` @ `250e210` | 61 test, SQLite + MySQL pass |
+| 2 | W2 Khung frontend | đang làm | worktree agent | giao khi W1-B xong |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | chưa bắt đầu | | |
 | 3 | W3-B Màn Bán hàng | chưa bắt đầu | | |
 | 4 | Hoàn thiện (luồng chính) | chưa bắt đầu | | |
@@ -40,6 +40,7 @@ Ghi các quyết định đưa ra trong lúc làm mà kế hoạch chưa có (ng
 - 2026-12-12 (luồng chính): Hóa đơn của người khác với staff trả **404** (không phải 403) để không lộ sự tồn tại. Ghi trong `docs/API.md`.
 - 2026-12-12 (luồng chính): Email nhân viên duy nhất kể cả tài khoản đã xóa mềm (khớp unique index ở CSDL). Khách hàng: `name`, `phone` bắt buộc; `address`, `email` tùy chọn. Nhà cung cấp: `address`, `phone` tùy chọn.
 - 2026-12-12 (luồng chính): Router SPA dùng history mode; mọi GET không thuộc `api/`, `sanctum/`, `up` trả về `resources/views/app.blade.php`.
+- 2026-12-12 (luồng chính, theo báo cáo W1-B): `?search=` của hóa đơn: chuỗi toàn chữ số khớp `id` bằng đúng **hoặc** điện thoại khách chứa chuỗi đó (trước đây chỉ khớp `id`, khiến không tìm được theo số điện thoại). Đã sửa `docs/API.md`; giao W1-B sửa cùng vòng review.
 - 2026-12-12 (luồng chính): `APP_TIMEZONE` mặc định `Asia/Ho_Chi_Minh` để "hôm nay" trên Dashboard đúng giờ Việt Nam.
 
 ## Nhật ký
@@ -54,6 +55,20 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Đợt 1: review W1-B vòng 1
+- Kết quả review: 1 chặn (`?search=` hóa đơn lệch hợp đồng mới ở 63591e2), 1 nên sửa (helper global trong test có thể trùng tên), 1 góp ý (so sánh `user_id ===` trong policy). Reviewer chạy 80 test pass trên SQLite và MySQL.
+- Luồng chính: thêm cast int cho khóa ngoại của Invoice, InvoiceItem, Product (`78586c8`) để xử lý góp ý. Giao lại W1-B (cùng agent) sửa lỗi chặn và lỗi nên sửa.
+- Bước tiếp theo: review lại phần sửa của W1-B (vòng 2, tối đa 2 vòng); chờ review W1-A, W2.
+
+### 2026-12-12 — Đợt 1: nhận báo cáo W1-A, giao review W1-A
+- Đã làm: W1-A báo xong (branch `worktree-agent-a6be2ad7dc6cd8087`, `287a8af`, 160 test mới, 179 pass trên SQLite, pint/phpstan sạch; chưa chạy MySQL). Giao agent review W1-A.
+- Bước tiếp theo: kết quả review W1-A, W1-B → giao sửa lỗi chặn → ghép W1-A rồi W1-B → chạy toàn bộ kiểm tra gồm MySQL.
+
+### 2026-12-12 — Đợt 1: nhận báo cáo W1-B; giao review W1-B và phiếu W2
+- Đã làm: W1-B báo xong (branch `worktree-agent-aba2f97669a122160`, `250e210`, 61 test mới, 80 pass trên SQLite và MySQL, pint/phpstan sạch). Luồng chính thêm `tests/Unit/.gitkeep` (phpunit.xml cần thư mục này), sửa hợp đồng `?search=` hóa đơn, bỏ qua `.claude/worktrees` trong git. Giao agent review W1-B; giao W2 (W1-A vẫn đang làm).
+- Lưu ý: worktree agent được tạo từ `master`, không phải `refactor/laravel-12`; agent phải `git merge --ff-only refactor/laravel-12` trước khi làm (đã ghi vào phiếu W2).
+- Bước tiếp theo: chờ W1-A, kết quả review W1-B, báo cáo W2.
 
 ### 2026-12-12 — Đợt 0: nghiệm thu; Đợt 1: giao W1-A, W1-B
 - Đã làm: thay mã cũ bằng khung Laravel 12 (commit `e57fb8d`). Giao W1-A và W1-B cho 2 agent chạy song song, mỗi agent một worktree riêng.
