@@ -3,39 +3,66 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\UpdateProductRequest;
+use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
-/**
- * Stub declared in wave 0. Filled in by ticket W1-A following
- * ProductTypeController. Replace Request with the FormRequests and return
- * API Resources as described in docs/API.md.
- */
 class ProductController extends Controller
 {
-    public function index(Request $request): mixed
+    /**
+     * Relations ProductResource reads.
+     */
+    private const RELATIONS = ['productType', 'vendor'];
+
+    public function index(Request $request): AnonymousResourceCollection
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('viewAny', Product::class);
+
+        $products = Product::query()
+            ->with(self::RELATIONS)
+            ->search($request->string('search')->toString(), ['name'])
+            ->orderByDesc('id')
+            ->paginate($this->perPage($request))
+            ->withQueryString();
+
+        return ProductResource::collection($products);
     }
 
-    public function store(Request $request): mixed
+    public function store(StoreProductRequest $request): ProductResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $product = Product::query()->create($request->validated());
+
+        return new ProductResource($product->load(self::RELATIONS));
     }
 
-    public function show(Product $product): mixed
+    public function show(Product $product): ProductResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('view', $product);
+
+        return new ProductResource($product->load(self::RELATIONS));
     }
 
-    public function update(Request $request, Product $product): mixed
+    public function update(UpdateProductRequest $request, Product $product): ProductResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $product->update($request->validated());
+
+        return new ProductResource($product->load(self::RELATIONS));
     }
 
+    /**
+     * No 409 here: old invoices keep showing a deleted product.
+     */
     public function destroy(Product $product): Response
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('delete', $product);
+
+        $product->delete();
+
+        return response()->noContent();
     }
 }

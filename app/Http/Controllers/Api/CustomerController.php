@@ -3,39 +3,60 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreCustomerRequest;
+use App\Http\Requests\UpdateCustomerRequest;
+use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
-/**
- * Stub declared in wave 0. Filled in by ticket W1-A following
- * ProductTypeController. Replace Request with the FormRequests and return
- * API Resources as described in docs/API.md.
- */
 class CustomerController extends Controller
 {
-    public function index(Request $request): mixed
+    public function index(Request $request): AnonymousResourceCollection
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('viewAny', Customer::class);
+
+        $customers = Customer::query()
+            ->search($request->string('search')->toString(), ['name', 'phone', 'email'])
+            ->orderByDesc('id')
+            ->paginate($this->perPage($request))
+            ->withQueryString();
+
+        return CustomerResource::collection($customers);
     }
 
-    public function store(Request $request): mixed
+    public function store(StoreCustomerRequest $request): CustomerResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $customer = Customer::query()->create($request->validated());
+
+        return new CustomerResource($customer);
     }
 
-    public function show(Customer $customer): mixed
+    public function show(Customer $customer): CustomerResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('view', $customer);
+
+        return new CustomerResource($customer);
     }
 
-    public function update(Request $request, Customer $customer): mixed
+    public function update(UpdateCustomerRequest $request, Customer $customer): CustomerResource
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        $customer->update($request->validated());
+
+        return new CustomerResource($customer);
     }
 
+    /**
+     * No 409 here: old invoices keep showing a deleted customer.
+     */
     public function destroy(Customer $customer): Response
     {
-        abort(501, 'Not implemented yet (W1-A).');
+        Gate::authorize('delete', $customer);
+
+        $customer->delete();
+
+        return response()->noContent();
     }
 }
