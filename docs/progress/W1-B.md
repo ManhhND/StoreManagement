@@ -5,8 +5,8 @@ Phiếu: luồng tạo hóa đơn (`App\Actions\CreateInvoice`), xem hóa đơn 
 ## Trạng thái
 
 - [x] Chuẩn bị worktree (đưa branch lên `766306d`, `composer install`, `.env`), test cũ 19 pass trên SQLite và MySQL
-- [ ] InvoicePolicy, StoreInvoiceRequest, CreateInvoice, Invoice resources, InvoiceController
-- [ ] DashboardController + resource
+- [x] InvoicePolicy, StoreInvoiceRequest, CreateInvoice, Invoice resources, InvoiceController (chưa có test)
+- [x] DashboardController + DashboardResource (chưa có test)
 - [ ] Test Invoice*, Dashboard*
 - [ ] Kiểm tra cuối: SQLite, MySQL, pint, phpstan
 
