@@ -30,11 +30,12 @@ const lastInvoice = ref(null);
 
 // The cart store outlives this page (and a sign-out on the same tab): a cart
 // started by another account is emptied before anyone sees it, so a sale is
-// never saved under the wrong user. Same user coming back keeps the cart.
+// never saved under the wrong user. The same user coming back (also after an
+// expired session) keeps the cart. Signed out (null): nothing changes here.
 watch(
     () => auth.user?.id ?? null,
     (userId) => {
-        if (userId === null || cart.owner_id !== userId) {
+        if (userId !== null && cart.owner_id !== null && cart.owner_id !== userId) {
             errors.value = {};
             lineErrors.value = {};
             lastInvoice.value = null;

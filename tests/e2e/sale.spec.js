@@ -390,16 +390,25 @@ test('signing out and in as someone else on the same tab starts an empty cart', 
     const sidebar = page.getByRole('navigation', { name: 'Main menu' });
     await openSaleAsStaff(page);
 
+    // A first sale, then the next customer's cart.
+    await addToCart(page, product);
+    await saveInvoice(page);
     await addToCart(page, product);
     await page.getByTestId('sale-discount').fill('1000');
     await page.getByTestId('sale-note').fill('staff note');
 
-    // Same user leaves /sale and comes back: the cart is kept.
+    // Same user leaves /sale and comes back: the cart is kept (also after a saved invoice).
     await page.getByRole('link', { name: 'Home' }).click();
     await expect(page.getByTestId('user-greeting')).toBeVisible();
     await sidebar.getByRole('link', { name: 'Sale' }).click();
     await expect(cartRow(page, product)).toBeVisible();
     await expect(page.getByTestId('sale-discount')).toHaveValue('1000');
+    await expect(page.getByTestId('sale-note')).toHaveValue('staff note');
+
+    // Save it, start another cart, and leave without coming back to /sale.
+    await saveInvoice(page);
+    await addToCart(page, product);
+    await page.getByTestId('sale-discount').fill('1000');
 
     // Sign out and sign in as admin without reloading the tab.
     await page.getByRole('link', { name: 'Home' }).click();
@@ -421,6 +430,37 @@ test('signing out and in as someone else on the same tab starts an empty cart', 
     await expect(page.getByTestId('sale-total')).toHaveText(vnd('0'));
     await expect(page.getByTestId('customer-name')).toHaveText('Walk-in customer');
     await expect(page.getByTestId('sale-save')).toBeDisabled();
+});
+
+test('session expired while selling: the same user signs in again and keeps the cart', async ({ page, admin }) => {
+    const product = await admin.createProduct({ price: 7000, stock: 10 });
+    await openSaleAsStaff(page);
+
+    const row = await addToCart(page, product);
+    await row.getByTestId('cart-inc').click();
+    await page.getByTestId('sale-discount').fill('500');
+
+    // The server answers 401 to Save, as when the session has expired.
+    const unauthenticated = (route) =>
+        route.request().method() === 'POST'
+            ? route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Unauthenticated.' }) })
+            : route.continue();
+    await page.route('**/api/invoices', unauthenticated);
+    await page.getByTestId('sale-save').click();
+    await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === '/sale');
+    await page.unroute('**/api/invoices', unauthenticated);
+
+    await page.getByPlaceholder('Your Email').fill(STAFF.email);
+    await page.getByPlaceholder('Your Password').fill(STAFF.password);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+
+    await expect(page).toHaveURL(/\/sale$/);
+    await expect(page.getByTestId('sale-user')).toHaveValue(`User: ${STAFF.name}`);
+    await expect(cartRow(page, product).getByTestId('cart-qty')).toHaveValue('2');
+    await expect(page.getByTestId('sale-discount')).toHaveValue('500');
+
+    const invoiceId = await saveInvoice(page);
+    expect(await admin.invoice(invoiceId)).toMatchObject({ total: 13500, user: { name: STAFF.name } });
 });
 
 test('staff adds a new customer from the sale screen and sells to them', async ({ page, admin }) => {

@@ -278,7 +278,6 @@ describe('cart store', () => {
         expect(cart.customer).toBeNull();
         expect(cart.discount).toBe(0);
         expect(cart.note).toBe('');
-        expect(cart.owner_id).toBeNull();
     });
 
     describe('owner', () => {
@@ -289,8 +288,11 @@ describe('cart store', () => {
             cart.setNote('x');
         }
 
-        it('starts without an owner', () => {
+        it('starts without an owner; the first user to claim it becomes the owner', () => {
             expect(cart.owner_id).toBeNull();
+
+            cart.claim(2);
+            expect(cart.owner_id).toBe(2);
         });
 
         it('the same user claiming again keeps the cart (leaving /sale and coming back)', () => {
@@ -319,35 +321,59 @@ describe('cart store', () => {
             expect(cart.note).toBe('');
         });
 
-        it('claim(null) (signed out) empties the cart', () => {
+        it('claim(null) (signed out / session expired) changes nothing', () => {
             cart.claim(2);
             fill();
 
             cart.claim(null);
-            expect(cart.owner_id).toBeNull();
-            expect(cart.isEmpty).toBe(true);
-            expect(cart.discount).toBe(0);
-
             cart.claim(undefined);
-            expect(cart.owner_id).toBeNull();
+
+            expect(cart.owner_id).toBe(2);
+            expect(cart.items).toHaveLength(1);
+            expect(cart.discount).toBe(1000);
         });
 
-        it('a cart filled before any claim is emptied when a user claims it', () => {
+        it('session expired, then the same user signs in again: the cart is kept', () => {
+            cart.claim(2);
             fill();
 
+            cart.claim(null);
             cart.claim(2);
 
-            expect(cart.isEmpty).toBe(true);
-            expect(cart.owner_id).toBe(2);
+            expect(cart.items).toHaveLength(1);
+            expect(cart.discount).toBe(1000);
         });
 
-        it('reset forgets the owner; toPayload never sends it', () => {
+        it('signed out, then another user signs in: the cart is emptied', () => {
+            cart.claim(2);
+            fill();
+
+            cart.claim(null);
+            cart.claim(1);
+
+            expect(cart.owner_id).toBe(1);
+            expect(cart.isEmpty).toBe(true);
+            expect(cart.discount).toBe(0);
+            expect(cart.customer).toBeNull();
+        });
+
+        it('reset (after saving an invoice) keeps the owner, so the next cart survives leaving /sale', () => {
+            cart.claim(2);
+            fill();
+
+            cart.reset();
+            expect(cart.owner_id).toBe(2);
+
+            fill();
+            cart.claim(2);
+            expect(cart.items).toHaveLength(1);
+            expect(cart.discount).toBe(1000);
+        });
+
+        it('toPayload never sends the owner', () => {
             cart.claim(2);
             fill();
             expect(cart.toPayload()).not.toHaveProperty('owner_id');
-
-            cart.reset();
-            expect(cart.owner_id).toBeNull();
         });
     });
 });

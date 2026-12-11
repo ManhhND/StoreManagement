@@ -1,6 +1,6 @@
 # W3-B — Màn Bán hàng (POS) + store `cart` + E2E
 
-Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-12` @ d9d0732). Trạng thái: **đã sửa theo review vòng 1, chờ review lại**.
+Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-12` @ d9d0732). Trạng thái: **đã sửa theo review vòng 2, chờ luồng chính kiểm**.
 
 ## Đã xong
 
@@ -29,9 +29,18 @@ Branch: `worktree-agent-ab82442cc79de8487` (fast-forward từ `refactor/laravel-
 
 Ghi chú hạ tầng: khi hai worktree cùng chạy `npm run test:e2e`, có thể có tranh chấp cổng 8001: cả hai thấy cổng trống, một server không bind được nhưng Playwright của nó vẫn thấy `/up` (của worktree kia) và chạy test lên server/CSDL của worktree kia. Đã gặp 2 lần (lỗi "Frozen Foods" trùng trong auth.spec, 8 test sale fail với thời gian 1,2 phút). Hai lần chạy cuối đã kiểm tra tiến trình giữ cổng 8001 là của worktree này. Đề xuất cho luồng chính: khóa (lock file) hoặc cổng riêng cho từng worktree trong `scripts/e2e-server.sh`/`playwright.config.js`.
 
+## Review vòng 2 (đã sửa)
+
+Đã merge `refactor/laravel-12` @ 1d158f2 (có W3-A và `E2E_PORT`).
+
+1. `reset()` không xóa `owner_id` nữa (chỉ `claim()` đổi chủ): sau khi lưu hóa đơn, giỏ kế tiếp vẫn thuộc người bán đó, rời /sale rồi quay lại vẫn còn.
+2. `claim(null)` (đăng xuất / hết phiên) không làm gì; `claim(id)` chỉ reset khi đã có chủ và chủ khác `id`. `SalePage` chỉ xóa lỗi/banner trong đúng trường hợp đó.
+- Vitest: nhóm `owner` viết lại (8 test: cùng người giữ giỏ, người khác thì rỗng, `claim(null)` không đổi gì, hết phiên rồi đúng người đăng nhập lại thì giữ, đăng xuất rồi người khác thì rỗng, `reset` giữ chủ, payload không có `owner_id`).
+- E2E: test đổi người thêm bước "lưu → thêm hàng → Home → Sale → giỏ còn", rồi "lưu → thêm hàng → Logout (không quay lại /sale) → admin → giỏ rỗng". Đã kiểm chứng bước sau **fail** nếu `reset()` xóa `owner_id`. Test mới: Save bị chặn trả 401 (`page.route`) → về `/login?redirect=/sale` → staff đăng nhập lại → giỏ và discount còn nguyên → lưu được.
+
 ## Lệnh kiểm tra gần nhất
 
 - `npm run build`: sạch.
-- `npm run test:unit`: 66 pass (6 file; cart 39).
-- `npm run test:e2e`: 18 pass (auth 7, sale 10, smoke 1), hai lần liên tiếp.
+- `npm run test:unit`: 68 pass (6 file; cart 41).
+- `E2E_PORT=8013 npm run test:e2e`: 31 pass (gồm sale 11), hai lần liên tiếp.
 - `php artisan test`: 243 pass.
