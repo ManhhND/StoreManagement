@@ -3,12 +3,17 @@ import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 
+// Vitest starts a Vite dev server, which laravel-vite-plugin refuses to run
+// when CI is set; unit tests do not need the Laravel plugin anyway.
+const isVitest = Boolean(process.env.VITEST);
+
 export default defineConfig({
     plugins: [
-        laravel({
-            input: ['resources/js/app.js'],
-            refresh: true,
-        }),
+        !isVitest &&
+            laravel({
+                input: ['resources/js/app.js'],
+                refresh: true,
+            }),
         vue({
             template: {
                 transformAssetUrls: { base: null, includeAbsolute: false },
