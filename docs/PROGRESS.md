@@ -6,12 +6,10 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 
 > Phiên mới đọc mục này trước tiên, rồi làm theo "Cách tiếp tục" ở cuối file.
 
-- **Đợt hiện tại:** 4 — phần việc của luồng chính đã xong (chạy thử trên trình duyệt, README). Còn chờ người dùng.
-- **Branch:** `refactor/laravel-12`
-- **Commit cuối đã kiểm tra:** `0e94130` (mã); sau đó chỉ đổi tài liệu.
-- **Bước tiếp theo:** người dùng đồng ý → gộp `refactor/laravel-12` vào `master`. Sau đó dọn các worktree agent trong `.claude/worktrees/` (5 cái, mọi branch đã được ghép).
-- **Đang dở:** không có.
-- **Vướng mắc / chờ người dùng:** CI xanh cả 6 job (run 48919255476 @ `e288b13`). Chờ người dùng đồng ý gộp vào `master`.
+- **Trạng thái:** refactor **hoàn tất**. `refactor/laravel-12` đã gộp vào `master` (`008bdff`), CI trên `master` xanh (run 48919682413).
+- **Branch chính:** `master`
+- **Việc còn lại (không bắt buộc):** dọn 5 worktree agent trong `.claude/worktrees/` (mọi branch đã gộp); các góp ý nhỏ đã ghi (vị trí toast, Esc ở ConfirmDelete, độ bền store auth, gom helper E2E vào `tests/e2e/helpers.js`).
+- **Vướng mắc:** không có.
 
 ## Trạng thái các đợt và phiếu
 
@@ -25,7 +23,7 @@ Trạng thái: `chưa bắt đầu` · `đang làm` · `chờ review` · `đang 
 | 2 | W2 Khung frontend | đã ghép (merge `db9137d`) | `worktree-agent-afddcd4d53cd66fe5` @ `446719b` | build ok, 27 Vitest; E2E 3/8 trên branch (5 cần backend W1-A) |
 | 3 | W3-A Các màn CRUD, Hóa đơn, Dashboard, Hồ sơ | đã ghép (merge `9710d9d`) | `worktree-agent-a5894e81d7ac923e2` @ `4945bfd` | E2E 19/19, Vitest 27/27, test 243 |
 | 3 | W3-B Màn Bán hàng | đã ghép (merge `0e94130`) | `worktree-agent-ab82442cc79de8487` @ `a99d6b7` | E2E 14/14, Vitest 60, test 243 |
-| 4 | Hoàn thiện (luồng chính) | xong phần luồng chính; chờ CI và gộp `master` | `refactor/laravel-12` | |
+| 4 | Hoàn thiện (luồng chính) | xong, đã gộp `master` (`008bdff`) | `refactor/laravel-12` | |
 
 ## Quyết định phát sinh
 
@@ -64,6 +62,10 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 - Còn dở / vấn đề: ...
 - Bước tiếp theo: ...
 ```
+
+### 2026-12-12 — Gộp vào master, kết thúc refactor
+- Người dùng đồng ý; gộp `refactor/laravel-12` vào `master` (`008bdff`, --no-ff) và push cả hai branch. CI trên `master` (run 48919682413) xanh cả 5 job.
+- Nghiệm thu đợt 4 và toàn bộ kế hoạch.
 
 ### 2026-12-12 — CI lần đầu
 - Người dùng cấp scope `workflow` và push branch. CI run 48918804585: Pint + Larastan, Tests (SQLite), Tests (MySQL), E2E xanh; Build + unit tests đỏ: Vitest khởi động Vite dev server, laravel-vite-plugin từ chối khi `CI` được đặt.
