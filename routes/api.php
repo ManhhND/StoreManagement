@@ -1,31 +1,32 @@
 <?php
 
-//use Illuminate\Http\Request;
-//
-///*
-//|--------------------------------------------------------------------------
-//| API Routes
-//|--------------------------------------------------------------------------
-//|
-//| Here is where you can register API routes for your application. These
-//| routes are loaded by the RouteServiceProvider within a group which
-//| is assigned the "api" middleware group. Enjoy building your API!
-//|
-//*/
-//
-//Route::middleware('auth:api')->get('/user', function (Request $request) {
-//    return $request->user();
-//});
+use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\InvoiceController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ProductTypeController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VendorController;
+use Illuminate\Support\Facades\Route;
 
-Route::group([
+/*
+| Every API route requires a signed-in user (Sanctum SPA session).
+| Role checks live in Policies. Contract: docs/API.md.
+| Only the main thread edits this file.
+*/
 
-    'prefix' => 'auth'
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', [ProfileController::class, 'show']);
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 
-], function () {
+    Route::get('/dashboard', DashboardController::class);
 
-    Route::post('login', 'AuthController@login');
-    Route::post('logout', 'AuthController@logout');
-    Route::post('refresh', 'AuthController@refresh');
-    Route::post('me', 'AuthController@me');
-
+    Route::apiResource('product-types', ProductTypeController::class);
+    Route::apiResource('products', ProductController::class);
+    Route::apiResource('vendors', VendorController::class);
+    Route::apiResource('customers', CustomerController::class);
+    Route::apiResource('users', UserController::class);
+    Route::apiResource('invoices', InvoiceController::class)->only(['index', 'store', 'show']);
 });

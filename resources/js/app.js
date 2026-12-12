@@ -1,26 +1,29 @@
-import './bootstrap';
-import axios from 'axios';
-import router from './routes';
+import 'bulma/css/bulma.css';
+import '@fortawesome/fontawesome-free/css/all.css';
+import { createPinia } from 'pinia';
+import { createApp, markRaw } from 'vue';
+import App from './App.vue';
+import { configureClient } from './api/client';
+import router from './router';
+import { useAuthStore } from './stores/auth';
 
+const app = createApp(App);
+const pinia = createPinia();
 
-window.Vue = require('vue');
+// Stores can navigate (auth.logout() → /login) without importing the router.
+pinia.use(() => ({ router: markRaw(router) }));
 
-// Vue.component('productList', require('./components/Product'));
-Vue.filter('toCurrency', function (value) {
-    if (typeof value !== "number") {
-        return value;
-    }
-    var formatter = new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        minimumFractionDigits: 0,
-        currency: 'VND',
-    });
-    return formatter.format(value);
+// Any 401 outside the session check: the session expired, go sign in again.
+configureClient({
+    onUnauthorized() {
+        useAuthStore(pinia).clear();
+        const current = router.currentRoute.value;
+        if (current.name !== 'login') {
+            router.push({ name: 'login', query: { redirect: current.fullPath } });
+        }
+    },
 });
 
-new Vue({
-    el: '#app',
-    router,
-    axios,
-
-});
+app.use(pinia);
+app.use(router);
+app.mount('#app');
