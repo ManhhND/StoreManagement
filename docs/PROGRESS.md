@@ -9,9 +9,9 @@ File này dùng để tiếp tục công việc khi bị gián đoạn giữa ch
 - **Đợt hiện tại:** 4 — phần việc của luồng chính đã xong (chạy thử trên trình duyệt, README). Còn chờ người dùng.
 - **Branch:** `refactor/laravel-12`
 - **Commit cuối đã kiểm tra:** `0e94130` (mã); sau đó chỉ đổi tài liệu.
-- **Bước tiếp theo:** người dùng push branch → CI xanh → người dùng đồng ý → gộp `refactor/laravel-12` vào `master`. Sau đó dọn các worktree agent trong `.claude/worktrees/` (5 cái, mọi branch đã được ghép).
+- **Bước tiếp theo:** người dùng đồng ý → gộp `refactor/laravel-12` vào `master`. Sau đó dọn các worktree agent trong `.claude/worktrees/` (5 cái, mọi branch đã được ghép).
 - **Đang dở:** không có.
-- **Vướng mắc / chờ người dùng:** CI lần đầu (run 48918804585): lint, test SQLite, test MySQL, E2E xanh; job Build + unit tests đỏ vì laravel-vite-plugin chặn Vite dev server khi `CI` được đặt. Đã sửa ở `vite.config.js` (bỏ plugin Laravel khi chạy Vitest), chờ push để CI chạy lại.
+- **Vướng mắc / chờ người dùng:** CI xanh cả 6 job (run 48919255476 @ `e288b13`). Chờ người dùng đồng ý gộp vào `master`.
 
 ## Trạng thái các đợt và phiếu
 
@@ -68,6 +68,7 @@ Mới nhất ở trên. Mỗi mục theo mẫu:
 ### 2026-12-12 — CI lần đầu
 - Người dùng cấp scope `workflow` và push branch. CI run 48918804585: Pint + Larastan, Tests (SQLite), Tests (MySQL), E2E xanh; Build + unit tests đỏ: Vitest khởi động Vite dev server, laravel-vite-plugin từ chối khi `CI` được đặt.
 - Sửa `vite.config.js`: không nạp plugin Laravel khi `VITEST` được đặt. Kiểm `CI=true npm run test:unit` 68/68, `npm run build` ok.
+- Push `e288b13`: CI run 48919255476 xanh cả 6 job (Pint + Larastan, Tests SQLite, Tests MySQL, Build + unit tests, E2E). Tiêu chí "CI chạy xanh" của mọi đợt đạt.
 
 ### 2026-12-12 — Đợt 4: chạy thử trên trình duyệt, README
 - Chạy ứng dụng (`php artisan serve`, CSDL seed mới, bản build) và đối chiếu từng dòng `docs/FEATURES.md` trên trình duyệt: L1–L5, S1–S10 đều đạt, đã đánh dấu `[x]`. Đã thử: đăng nhập sai hiện lỗi dưới form; staff không thấy mục User, vào `/users` bị đưa về Dashboard; bán hàng 3 × Mineral Water → hóa đơn #1 15.000 ₫, tồn kho 120 → 117, trang chi tiết đúng; admin xóa loại "Drinks" còn sản phẩm → thông báo 409, không bị xóa; modal Sản phẩm có select loại/nhà cung cấp; Vendor, Customer, Profile (đổi mật khẩu cần mật khẩu hiện tại); Logout hủy phiên.
